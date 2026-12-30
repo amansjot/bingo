@@ -341,7 +341,11 @@ $(function () {
 
     function updateShareButtonLabel() {
         const canShare = typeof navigator.share === "function";
-        $shareButton.text(canShare && coarsePointer.matches ? "Share my Board" : "Download my Board");
+        $shareButton.text(
+            canShare && coarsePointer.matches
+                ? "Share my Board!"
+                : "Download my Board!"
+        );
     }
 
     updateShareButtonLabel();
@@ -477,4 +481,14 @@ $(function () {
     } else {
         $(window).on("resize", resizeGrid);
     }
+
+    $(document).on("keydown", function (event) {
+        if (event.key !== "Escape") return;
+
+        const activeElement = document.activeElement;
+
+        if ($grid[0]?.contains(activeElement)) {
+            activeElement.blur();
+        }
+    })
 });

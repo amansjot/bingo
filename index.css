@@ -228,11 +228,11 @@ h3 {
 }
 
 #grid[data-mode="playing"] .bingo-cell:hover::before {
-    opacity: 0.3;
+    opacity: 0.2;
 }
 
 #grid[data-mode="playing"] .bingo-cell.is-complete::before {
-    opacity: 0.75;
+    opacity: 0.6;
 }
 
 .board-title-control {
@@ -595,4 +595,9 @@ h3 {
         -webkit-print-color-adjust: exact;
         transition: none;
     }
+}
+
+#grid[data-mode="playing"] .bingo-cell,
+#grid[data-mode="playing"] .bingo-cell .cell-editor {
+    cursor: pointer;
 }
