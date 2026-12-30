@@ -1,0 +1,480 @@
+$(function () {
+    const $grid = $("#grid");
+    const $toggle = $("#mode-toggle");
+    const $titleInput = $("#board-title-input");
+    const $boardTitle = $("#board-title");
+    const $boardCanvas = $(".board-canvas");
+    const $widthInput = $('input[name="board-width"]');
+    const $heightInput = $('input[name="board-height"]');
+    const $boardSection = $(".board-section");
+
+    let mode = "editing";
+    let columns = Number($widthInput.filter(":checked").val()) || 5;
+    let rows = Number($heightInput.filter(":checked").val()) || 5;
+
+    function resizeGrid() {
+        const canvas = $boardCanvas[0];
+        if (!canvas) return;
+
+        const cellSize = Math.min(
+            canvas.clientWidth / columns,
+            canvas.clientHeight / rows
+        );
+
+        $grid.css({
+            width: `${cellSize * columns}px`,
+            height: `${cellSize * rows}px`
+        });
+    }
+
+    function updateCellMode($cell) {
+        if (mode === "editing") {
+            $cell.attr({
+                contenteditable: "true",
+                role: "textbox",
+                "aria-multiline": "true"
+            }).removeAttr("tabindex aria-pressed");
+        } else {
+            $cell.attr({
+                contenteditable: "false",
+                role: "button",
+                tabindex: "0",
+                "aria-pressed": String($cell.hasClass("is-complete"))
+            }).removeAttr("aria-multiline");
+        }
+    }
+
+    function createCell(row, column, savedCell) {
+        const classes = ["bingo-cell"];
+
+        if (row === 0) classes.push("is-top-row");
+        if (row === rows - 1) classes.push("is-bottom-row");
+        if (column === 0) classes.push("is-first-column");
+        if (column === columns - 1) classes.push("is-last-column");
+        if (row === 0 && column === 0) classes.push("is-top-left");
+        if (row === 0 && column === columns - 1) classes.push("is-top-right");
+        if (row === rows - 1 && column === 0) classes.push("is-bottom-left");
+        if (row === rows - 1 && column === columns - 1) classes.push("is-bottom-right");
+
+        const $cell = $("<div>", {
+            class: classes.join(" "),
+            "aria-label": `Bingo square, row ${row + 1}, column ${column + 1}`
+        });
+
+        if (savedCell) {
+            $cell.text(savedCell.text);
+            $cell.toggleClass("is-complete", savedCell.complete);
+        }
+
+        $cell.toggleClass("is-empty", $cell.text().trim() === "");
+
+        $cell.on("input", function () {
+            const isEmpty = this.textContent.trim() === "";
+
+            if (isEmpty) {
+                this.replaceChildren();
+            }
+
+            $(this).toggleClass("is-empty", isEmpty);
+        });
+
+        $cell.on("click", function () {
+            if (mode !== "playing") return;
+
+            const isComplete = !$(this).hasClass("is-complete");
+            $(this)
+                .toggleClass("is-complete", isComplete)
+                .attr("aria-pressed", String(isComplete));
+        });
+
+        $cell.on("keydown", function (event) {
+            if (
+                mode === "playing" &&
+                (event.key === "Enter" || event.key === " ")
+            ) {
+                event.preventDefault();
+                $(this).trigger("click");
+            }
+        });
+
+        updateCellMode($cell);
+        return $cell;
+    }
+
+    function buildGrid() {
+        const savedCells = new Map();
+
+        $grid.children(".bingo-cell").each(function (index) {
+            const oldRow = Math.floor(index / columns);
+            const oldColumn = index % columns;
+
+            savedCells.set(`${oldRow},${oldColumn}`, {
+                text: this.textContent,
+                complete: $(this).hasClass("is-complete")
+            });
+        });
+
+        $grid.empty();
+        $grid[0].style.setProperty("--cols", columns);
+        $grid[0].style.setProperty("--rows", rows);
+
+        for (let row = 0; row < rows; row++) {
+            for (let column = 0; column < columns; column++) {
+                const savedCell = savedCells.get(`${row},${column}`);
+                createCell(row, column, savedCell).appendTo($grid);
+            }
+        }
+
+        resizeGrid();
+    }
+
+    function setMode(nextMode) {
+        mode = nextMode;
+
+        $toggle.attr("data-mode", mode);
+        $grid.attr("data-mode", mode);
+
+        $toggle.find("button").each(function () {
+            $(this).attr(
+                "aria-pressed",
+                String($(this).data("mode-choice") === mode)
+            );
+        });
+
+        $("[data-mode-panel]").each(function () {
+            $(this).prop("hidden", $(this).data("mode-panel") !== mode);
+        });
+
+        $grid.children(".bingo-cell").each(function () {
+            updateCellMode($(this));
+        });
+    }
+
+    const $shareButton = $("#share-board");
+    const coarsePointer = window.matchMedia("(pointer: coarse)");
+
+    function getBoardData() {
+        return {
+            version: 1,
+            title: $titleInput.val().trim() || "My Bingo Board",
+            width: columns,
+            height: rows,
+            cells: $grid.children(".bingo-cell").map(function () {
+                const $cell = $(this);
+                const $editor = $cell.find(".cell-editor");
+
+                return {
+                    text: ($editor.length ? $editor.text() : $cell.text()).trim(),
+                    complete: $cell.hasClass("is-complete")
+                };
+            }).get()
+        };
+    }
+
+    function downloadFile(filename, content, type) {
+        const url = URL.createObjectURL(new Blob([content], { type }));
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = filename;
+        link.click();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function makeBoardSvg(board) {
+        const cellSize = 160;
+        const gridX = 0;
+        const gridY = 76;
+        const width = board.width * cellSize;
+        const height = board.height * cellSize;
+        const escapeXml = (text) => String(text).replace(/[&<>"']/g, (char) => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&apos;"
+        })[char]);
+
+        const cellMarkup = board.cells.map((cell, index) => {
+            const row = Math.floor(index / board.width);
+            const column = index % board.width;
+            const x = gridX + column * cellSize;
+            const y = gridY + row * cellSize;
+            const fill = cell.complete ? "#4545a8" : "#0B0B42";
+            const text = escapeXml(cell.text || "").slice(0, 100);
+
+            return `
+                <rect x="${x}" y="${y}" width="${cellSize}" height="${cellSize}"
+                      fill="${fill}" stroke="#999" stroke-width="2"/>
+                <text x="${x + cellSize / 2}" y="${y + cellSize / 2}"
+                      fill="#fff" font-family="sans-serif" font-size="18"
+                      text-anchor="middle" dominant-baseline="middle">
+                    ${text}
+                </text>`;
+        }).join("");
+
+        return `<svg xmlns="http://www.w3.org/2000/svg"
+            width="${width}" height="${height + gridY}" viewBox="0 0 ${width} ${height + gridY}">
+            <rect width="100%" height="100%" fill="#0B0B42"/>
+            <text x="${width / 2}" y="44" fill="#fff" font-family="sans-serif"
+                  font-size="28" font-weight="bold" text-anchor="middle">
+                ${escapeXml(board.title)}
+            </text>
+            ${cellMarkup}
+        </svg>`;
+    }
+
+    function makeBoardPng(board) {
+        const cellSize = 160;
+        const padding = 32;
+        const titleHeight = 72;
+        const width = board.width * cellSize + padding * 2;
+        const height = board.height * cellSize + titleHeight + padding * 2;
+        const scale = 2;
+        const canvas = document.createElement("canvas");
+
+        canvas.width = width * scale;
+        canvas.height = height * scale;
+
+        const context = canvas.getContext("2d");
+        context.scale(scale, scale);
+        context.fillStyle = "#0B0B42";
+        context.fillRect(0, 0, width, height);
+
+        context.fillStyle = "#ffffff";
+        context.font = "bold 28px Geomini, sans-serif";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(board.title, width / 2, padding + titleHeight / 2);
+
+        const gridX = padding;
+        const gridY = padding + titleHeight;
+        const gridWidth = board.width * cellSize;
+        const gridHeight = board.height * cellSize;
+
+        // Clip the board to rounded outer corners.
+        const radius = 24;
+        context.beginPath();
+        context.roundRect(gridX, gridY, gridWidth, gridHeight, radius);
+        context.clip();
+
+        board.cells.forEach((cell, index) => {
+            const row = Math.floor(index / board.width);
+            const column = index % board.width;
+            const x = gridX + column * cellSize;
+            const y = gridY + row * cellSize;
+
+            context.fillStyle = cell.complete ? "#4545a8" : "#12124f";
+            context.fillRect(x, y, cellSize, cellSize);
+
+            context.fillStyle = "#ffffff";
+            context.font = "18px Geomini, sans-serif";
+            context.textAlign = "center";
+            context.textBaseline = "middle";
+
+            const words = String(cell.text || "").split(/\s+/);
+            const lines = [];
+            let line = "";
+
+            for (const word of words) {
+                const candidate = line ? `${line} ${word}` : word;
+
+                if (context.measureText(candidate).width > cellSize - 24 && line) {
+                    lines.push(line);
+                    line = word;
+                } else {
+                    line = candidate;
+                }
+            }
+
+            if (line) lines.push(line);
+
+            const visibleLines = lines.slice(0, 5);
+            const lineHeight = 24;
+            const startY = y + cellSize / 2 -
+                ((visibleLines.length - 1) * lineHeight) / 2;
+
+            visibleLines.forEach((text, lineIndex) => {
+                context.fillText(
+                    text,
+                    x + cellSize / 2,
+                    startY + lineIndex * lineHeight,
+                    cellSize - 20
+                );
+            });
+        });
+
+        context.restore();
+        context.beginPath();
+        context.roundRect(gridX, gridY, gridWidth, gridHeight, radius);
+        context.strokeStyle = "#999999";
+        context.lineWidth = 2;
+        context.stroke();
+
+        // Draw grid lines over the cell backgrounds.
+        context.beginPath();
+        context.strokeStyle = "#999999";
+        context.lineWidth = 1;
+
+        for (let column = 1; column < board.width; column++) {
+            const x = gridX + column * cellSize;
+            context.moveTo(x, gridY);
+            context.lineTo(x, gridY + gridHeight);
+        }
+
+        for (let row = 1; row < board.height; row++) {
+            const y = gridY + row * cellSize;
+            context.moveTo(gridX, y);
+            context.lineTo(gridX + gridWidth, y);
+        }
+
+        context.stroke();
+
+        return new Promise((resolve, reject) => {
+            canvas.toBlob((blob) => {
+                if (blob) resolve(blob);
+                else reject(new Error("Could not create PNG image."));
+            }, "image/png");
+        });
+    }
+
+    function updateShareButtonLabel() {
+        const canShare = typeof navigator.share === "function";
+        $shareButton.text(canShare && coarsePointer.matches ? "Share my Board" : "Download my Board");
+    }
+
+    updateShareButtonLabel();
+    coarsePointer.addEventListener?.("change", updateShareButtonLabel);
+
+    $("#share-board").on("click", async function () {
+        const section = $boardSection[0];
+        const title = $titleInput.val().trim() || "My Bingo Board";
+
+        if (!section || typeof window.html2canvas !== "function") {
+            console.error("Image capture is unavailable. Check that html2canvas loaded.");
+            return;
+        }
+
+        try {
+            if (document.fonts?.ready) {
+                await document.fonts.ready;
+            }
+
+            const rendered = await window.html2canvas(section, {
+                backgroundColor: "#0B0B42",
+                scale: 2,
+                useCORS: true
+            });
+
+            const sectionRect = section.getBoundingClientRect();
+            const titleRect = $boardTitle[0].getBoundingClientRect();
+            const gridRect = $grid[0].getBoundingClientRect();
+            const scale = rendered.width / sectionRect.width;
+            const padding = 24;
+
+            const left = Math.max(
+                0,
+                Math.floor((Math.min(titleRect.left, gridRect.left) -
+                    sectionRect.left - padding) * scale)
+            );
+            const top = Math.max(
+                0,
+                Math.floor((Math.min(titleRect.top, gridRect.top) -
+                    sectionRect.top - padding) * scale)
+            );
+            const right = Math.min(
+                rendered.width,
+                Math.ceil((Math.max(titleRect.right, gridRect.right) -
+                    sectionRect.left + padding) * scale)
+            );
+            const bottom = Math.min(
+                rendered.height,
+                Math.ceil((Math.max(titleRect.bottom, gridRect.bottom) -
+                    sectionRect.top + padding) * scale)
+            );
+
+            const image = document.createElement("canvas");
+            image.width = right - left;
+            image.height = bottom - top;
+
+            const context = image.getContext("2d");
+            context.drawImage(
+                rendered,
+                left, top, image.width, image.height,
+                0, 0, image.width, image.height
+            );
+
+            const blob = await new Promise((resolve, reject) => {
+                image.toBlob((result) => {
+                    if (result) resolve(result);
+                    else reject(new Error("Could not create PNG image."));
+                }, "image/png");
+            });
+
+            const filename = `${title.replace(/[^\w-]+/g, "-") || "bingo-board"}.png`;
+            downloadFile(filename, blob, "image/png");
+        } catch (error) {
+            console.error("Could not save board image:", error);
+        }
+    });
+
+    $("#print-board").on("click", function () {
+        window.print();
+    });
+
+    $("#export-board").on("click", function () {
+        const board = getBoardData();
+        const filename = `${board.title.replace(/[^\w-]+/g, "-") || "bingo-board"}.json`;
+
+        downloadFile(filename, JSON.stringify(board, null, 2), "application/json");
+    });
+
+    $titleInput.on("input", function () {
+        $boardTitle.text(this.value);
+    });
+
+    $widthInput.add($heightInput).on("change", function () {
+        const previousColumns = columns;
+        const savedCells = new Map();
+
+        $grid.children(".bingo-cell").each(function (index) {
+            const row = Math.floor(index / previousColumns);
+            const column = index % previousColumns;
+
+            savedCells.set(`${row},${column}`, {
+                text: this.textContent,
+                complete: $(this).hasClass("is-complete")
+            });
+        });
+
+        columns = Number($widthInput.filter(":checked").val());
+        rows = Number($heightInput.filter(":checked").val());
+
+        $grid.empty();
+        $grid[0].style.setProperty("--cols", columns);
+        $grid[0].style.setProperty("--rows", rows);
+
+        for (let row = 0; row < rows; row++) {
+            for (let column = 0; column < columns; column++) {
+                createCell(row, column, savedCells.get(`${row},${column}`))
+                    .appendTo($grid);
+            }
+        }
+
+        resizeGrid();
+    });
+
+    $toggle.on("click", "button", function () {
+        setMode($(this).data("mode-choice"));
+    });
+
+    buildGrid();
+    setMode("editing");
+
+    if ("ResizeObserver" in window) {
+        new ResizeObserver(resizeGrid).observe($boardCanvas[0]);
+    } else {
+        $(window).on("resize", resizeGrid);
+    }
+});

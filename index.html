@@ -3,11 +3,101 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title></title>
+	
+    <title>Year in Bingo</title>
+    
 	<link rel="stylesheet" href="index.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geomini:wght@300;400;700&display=swap" rel="stylesheet">
+
 	<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
 	<script src="index.js" defer></script>
 </head>
 <body>
+    <aside class="sidebar">
+        <div class="title">
+            <h1>Year in Bingo</h1>
+            <h3>Create your 2027 bingo board!</h3>
+        </div>
+
+        <div class="mode-toggle" id="mode-toggle" data-mode="editing"
+             role="group" aria-label="Board mode">
+            <button type="button" data-mode-choice="editing" aria-pressed="true">
+                Customize
+            </button>
+            <button type="button" data-mode-choice="playing" aria-pressed="false">
+                Play & Share
+            </button>
+        </div>
+
+        <section class="mode-panel" data-mode-panel="editing">
+            <div class="board-title-control" id="board-title-control">
+                <label for="board-title-input">Board title</label>
+                <input id="board-title-input" type="text"
+                       value="My 2027 Bingo Board" maxlength="60">
+            </div>
+
+            <fieldset class="board-size-control">
+                <legend>Board size</legend>
+
+                <div class="size-picker" role="group" aria-label="Board width">
+                    <span class="size-picker-label">Width</span>
+                    <div class="size-options">
+                        <input id="width-3" type="radio" name="board-width" value="3">
+                        <label for="width-3">3</label>
+                        <input id="width-4" type="radio" name="board-width" value="4">
+                        <label for="width-4">4</label>
+                        <input id="width-5" type="radio" name="board-width" value="5" checked>
+                        <label for="width-5">5</label>
+                        <input id="width-6" type="radio" name="board-width" value="6">
+                        <label for="width-6">6</label>
+                    </div>
+                </div>
+
+                <div class="size-picker" role="group" aria-label="Board height">
+                    <span class="size-picker-label">Height</span>
+                    <div class="size-options">
+                        <input id="height-3" type="radio" name="board-height" value="3">
+                        <label for="height-3">3</label>
+                        <input id="height-4" type="radio" name="board-height" value="4">
+                        <label for="height-4">4</label>
+                        <input id="height-5" type="radio" name="board-height" value="5" checked>
+                        <label for="height-5">5</label>
+                        <input id="height-6" type="radio" name="board-height" value="6">
+                        <label for="height-6">6</label>
+                    </div>
+                </div>
+            </fieldset>
+        </section>
+
+        <section class="mode-panel" data-mode-panel="playing" hidden>
+            <h2>Play</h2>
+            <p>Select squares on your board as you complete them.</p>
+
+            <section class="share-panel" aria-labelledby="share-heading">
+                <h3 id="share-heading">Share &amp; save</h3>
+
+                <button type="button" id="share-board">Share my Board</button>
+                <button type="button" id="print-board">Print my Board</button>
+
+                <div class="export-option">
+                    <button type="button" id="export-board">Export JSON</button>
+                    <p>
+                        Save a backup of your board's data to move your board to any device.
+                    </p>
+                </div>
+            </section>
+        </section>
+    </aside>
+
+    <main class="board-section">
+        <h2 id="board-title">My 2027 Bingo Board</h2>
+        <div class="board-canvas">
+            <div class="grid" id="grid"></div>
+        </div>
+    </main>
 </body>
 </html>
+
