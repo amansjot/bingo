@@ -590,6 +590,14 @@ h3 {
     line-height: 1.5;
     text-align: left;
 }
+.share-link-status {
+    min-height: 1.25em;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.85rem;
+    line-height: 1.4;
+    text-align: left;
+}
 
 .board-data-actions {
     display: grid;

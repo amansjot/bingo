@@ -52,6 +52,50 @@ $(function () {
             : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     }
 
+    function encodeBoardForUrl(board) {
+        const bytes = new TextEncoder().encode(JSON.stringify(board));
+        let binary = "";
+
+        bytes.forEach((byte) => {
+            binary += String.fromCharCode(byte);
+        });
+
+        return window.btoa(binary)
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=+$/g, "");
+    }
+
+    function decodeBoardFromUrl(encodedBoard) {
+        try {
+            const base64 = encodedBoard
+                .replace(/-/g, "+")
+                .replace(/_/g, "/");
+            const paddedBase64 = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+            const binary = window.atob(paddedBase64);
+            const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+            const normalized = normalizeBoardData(JSON.parse(new TextDecoder().decode(bytes)));
+
+            if (!normalized) return null;
+
+            const parsed = JSON.parse(new TextDecoder().decode(bytes));
+            return {
+                ...normalized,
+                id: typeof parsed.id === "string" && parsed.id
+                    ? parsed.id
+                    : createBoardId()
+            };
+        } catch (error) {
+            console.warn("Could not read the Bingo board share link:", error);
+            return null;
+        }
+    }
+
+    function getBoardFromShareUrl() {
+        const match = window.location.hash.match(/^#bingo=([A-Za-z0-9_-]+)$/);
+        return match ? decodeBoardFromUrl(match[1]) : null;
+    }
+
     function createEmptyBoard(title = "My 2027 Bingo Board") {
         return {
             id: createBoardId(),
@@ -111,6 +155,20 @@ $(function () {
 
     let boardLibrary = loadBoardLibrary();
     let activeBoardId = boardLibrary.activeBoardId;
+    const linkedBoard = getBoardFromShareUrl();
+
+    if (linkedBoard) {
+        const matchingLocalBoard = boardLibrary.boards.find((board) => board.id === linkedBoard.id);
+        if (matchingLocalBoard) {
+            activeBoardId = matchingLocalBoard.id;
+            boardLibrary.activeBoardId = activeBoardId;
+        } else {
+            boardLibrary.boards.push(linkedBoard);
+            activeBoardId = linkedBoard.id;
+            boardLibrary.activeBoardId = activeBoardId;
+        }
+    }
+
     let savedBoard = boardLibrary.boards.find((board) => board.id === activeBoardId);
     if (!savedBoard) {
         savedBoard = createEmptyBoard();
@@ -348,6 +406,30 @@ $(function () {
             }).get()
         };
     }
+
+    function createBoardShareUrl() {
+        const board = { ...getBoardData(), id: activeBoardId };
+        const url = new URL(window.location.href);
+        url.hash = `bingo=${encodeBoardForUrl(board)}`;
+        return url.toString();
+    }
+
+    $("#copy-board-link").on("click", async function () {
+        const shareUrl = createBoardShareUrl();
+        const $status = $("#share-link-status");
+
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(shareUrl);
+                $status.text("Board link copied. Anyone with it can open this board.");
+            } else {
+                window.prompt("Copy this link to share your board:", shareUrl);
+            }
+        } catch (error) {
+            console.warn("Could not copy the board link:", error);
+            window.prompt("Copy this link to share your board:", shareUrl);
+        }
+    });
 
     function saveBoardData() {
         const board = { ...getBoardData(), id: activeBoardId };
