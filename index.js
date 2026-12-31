@@ -24,6 +24,9 @@ $(function () {
     const appDialogInput = document.getElementById("app-dialog-input");
     const appDialogCancel = document.getElementById("app-dialog-cancel");
     const appDialogConfirm = document.getElementById("app-dialog-confirm");
+    const bingoCelebrationDialog = document.getElementById("bingo-celebration");
+    const $bingoCelebration = $(bingoCelebrationDialog);
+    let bingoCelebrationSequence = 0;
     const toastQueue = [];
     const warnedToastKeys = new Set();
     let toastTimeout = 0;
@@ -730,7 +733,14 @@ $(function () {
 
         if (!hasNewLine) return;
 
-        launchConfetti();
+        const sequence = ++bingoCelebrationSequence;
+        launchConfetti().then(() => {
+            if (sequence !== bingoCelebrationSequence) return;
+            if (!bingoCelebrationDialog.open) {
+                bingoCelebrationDialog.showModal();
+                document.getElementById("close-bingo-celebration").focus();
+            }
+        });
         bingoAnnouncement.textContent = "";
         requestAnimationFrame(() => {
             bingoAnnouncement.textContent = "Congratulations! You got a bingo!";
@@ -745,78 +755,86 @@ $(function () {
     }
 
     function launchConfetti() {
-        if (
-            !confettiCanvas ||
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ) {
-            return;
-        }
-
-        const context = confettiCanvas.getContext("2d");
-        if (!context) return;
-
-        if (confettiAnimationFrame) {
-            cancelAnimationFrame(confettiAnimationFrame);
-        }
-
-        const width = window.innerWidth;
-        const height = window.innerHeight;
-        const scale = Math.min(window.devicePixelRatio || 1, 2);
-        confettiCanvas.width = width * scale;
-        confettiCanvas.height = height * scale;
-        confettiCanvas.style.display = "block";
-        context.setTransform(scale, 0, 0, scale, 0, 0);
-
-        const colors = ["#ff6b8a", "#ffd166", "#7bdff2", "#b2f7a1", "#c8a2ff"];
-        const createParticle = () => ({
-            x: Math.random() * width,
-            y: -Math.random() * height,
-            vx: (Math.random() - 0.5) * 1.5,
-            vy: 1 + Math.random() * 20,
-            rotation: Math.random() * Math.PI,
-            spin: (Math.random() - 0.5) * 0.08,
-            size: 5 + Math.random() * 6,
-            color: colors[Math.floor(Math.random() * colors.length)]
-        });
-        const particles = Array.from({ length: 500 }, createParticle);
-        const startTime = performance.now();
-
-        function animate(now) {
-            context.clearRect(0, 0, width, height);
-
-            particles.forEach((particle) => {
-                particle.x += particle.vx;
-                particle.y += particle.vy;
-                particle.vy += 0.15;
-                particle.rotation += particle.spin;
-
-                context.save();
-                context.translate(particle.x, particle.y);
-                context.rotate(particle.rotation);
-                context.fillStyle = particle.color;
-                context.fillRect(
-                    -particle.size / 2,
-                    -particle.size / 3,
-                    particle.size,
-                    particle.size * 0.65
-                );
-                context.restore();
-            });
-
-            const stillFalling = particles.some(
-                (particle) => particle.y < height + particle.size
-            );
-
-            if (stillFalling && now - startTime < 15000) {
-                confettiAnimationFrame = requestAnimationFrame(animate);
-            } else {
-                context.clearRect(0, 0, width, height);
-                confettiCanvas.style.display = "none";
+        return new Promise((resolve) => {
+            if (confettiAnimationFrame) {
+                cancelAnimationFrame(confettiAnimationFrame);
                 confettiAnimationFrame = 0;
             }
-        }
 
-        confettiAnimationFrame = requestAnimationFrame(animate);
+            if (
+                !confettiCanvas ||
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ) {
+                resolve();
+                return;
+            }
+
+            const context = confettiCanvas.getContext("2d");
+            if (!context) {
+                resolve();
+                return;
+            }
+
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            const scale = Math.min(window.devicePixelRatio || 1, 2);
+            confettiCanvas.width = width * scale;
+            confettiCanvas.height = height * scale;
+            confettiCanvas.style.display = "block";
+            context.setTransform(scale, 0, 0, scale, 0, 0);
+
+            const colors = ["#ff6b8a", "#ffd166", "#7bdff2", "#b2f7a1", "#c8a2ff"];
+            const createParticle = () => ({
+                x: Math.random() * width,
+                y: -Math.random() * height,
+                vx: (Math.random() - 0.5) * 1.5,
+                vy: 1 + Math.random() * 10,
+                rotation: Math.random() * Math.PI,
+                spin: (Math.random() - 0.5) * 0.08,
+                size: 5 + Math.random() * 6,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+            const particles = Array.from({ length: 500 }, createParticle);
+            const startTime = performance.now();
+
+            function animate(now) {
+                context.clearRect(0, 0, width, height);
+
+                particles.forEach((particle) => {
+                    particle.x += particle.vx;
+                    particle.y += particle.vy;
+                    particle.vy += 0.08;
+                    particle.rotation += particle.spin;
+
+                    context.save();
+                    context.translate(particle.x, particle.y);
+                    context.rotate(particle.rotation);
+                    context.fillStyle = particle.color;
+                    context.fillRect(
+                        -particle.size / 2,
+                        -particle.size / 3,
+                        particle.size,
+                        particle.size * 0.65
+                    );
+                    context.restore();
+                });
+
+                const stillFalling = particles.some(
+                    (particle) => particle.y < height + particle.size
+                );
+
+                if (stillFalling && now - startTime < 15000) {
+                    confettiAnimationFrame = requestAnimationFrame(animate);
+                } else {
+                    context.clearRect(0, 0, width, height);
+                    confettiCanvas.style.display = "none";
+                    confettiAnimationFrame = 0;
+                    resolve();
+                }
+            }
+
+            confettiAnimationFrame = requestAnimationFrame(animate);
+        });
     }
 
     function setMode(nextMode) {
@@ -1166,6 +1184,47 @@ $(function () {
             if (error.name === "AbortError") return;
             console.error("Could not save board image:", error);
         }
+    });
+
+    $("#close-bingo-celebration").on("click", function () {
+        bingoCelebrationDialog.close();
+    });
+
+    $("#share-achievement").on("click", function () {
+        const board = getBoardData();
+        const title = board.title || "My Bingo Board";
+        const shareUrl = createBoardShareUrl();
+
+        if (canShareImage) {
+            $shareImageButton.trigger("click");
+            return;
+        }
+
+        if (typeof navigator.share === "function") {
+            const shareRequest = navigator.share({
+                title: `Bingo! ${title}`,
+                text: `I just got Bingo on “${title}”!`,
+                url: shareUrl
+            });
+            shareRequest.catch((error) => {
+                if (error.name !== "AbortError") {
+                    console.error("Could not share Bingo achievement:", error);
+                    showToast("Couldn't share your achievement. Please try again.", "error");
+                }
+            });
+            return;
+        }
+
+        makeBoardPng(board)
+            .then((image) => {
+                const filename = `${title.replace(/[^\w-]+/g, "-") || "bingo-board"}-achievement.png`;
+                downloadFile(filename, image, "image/png");
+                showToast("Achievement image downloaded. Share it with your friends!");
+            })
+            .catch((error) => {
+                console.error("Could not create Bingo achievement image:", error);
+                showToast("Couldn't prepare your achievement image. Please try again.", "error");
+            });
     });
 
     $("#print-board").on("click", function () {

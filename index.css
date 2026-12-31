@@ -1124,6 +1124,120 @@ h3 {
     backdrop-filter: blur(3px);
 }
 
+.bingo-celebration {
+    position: relative;
+    width: min(30rem, calc(100vw - 2rem));
+    max-width: none;
+    padding: 0;
+    overflow: visible;
+    border: 1px solid rgba(255, 209, 102, 0.75);
+    border-radius: 1.25rem;
+    background:
+        radial-gradient(ellipse at top, rgba(169, 169, 255, 0.2), transparent 65%),
+        #12124f;
+    color: #fff;
+    box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.6);
+}
+
+.bingo-celebration::backdrop {
+    background: rgba(4, 4, 28, 0.76);
+    backdrop-filter: blur(4px);
+}
+
+.celebration-content {
+    display: grid;
+    justify-items: center;
+    gap: 0.7rem;
+    padding: 2.5rem 2rem 2rem;
+}
+
+.celebration-mark {
+    display: grid;
+    width: 4rem;
+    height: 4rem;
+    place-items: center;
+    border: 1px solid rgba(255, 209, 102, 0.75);
+    border-radius: 50%;
+    background: linear-gradient(145deg, #5555b8, #4545a8);
+    color: #ffd166;
+    font-size: 2rem;
+    box-shadow: 0 0 2rem rgba(255, 209, 102, 0.18);
+}
+
+.celebration-eyebrow {
+    margin: 0.2rem 0 0;
+    color: #ffd166;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+}
+
+.bingo-celebration h2 {
+    margin: 0;
+    font-size: clamp(1.6rem, 6vw, 2.2rem);
+}
+
+.bingo-celebration #bingo-celebration-message {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.82);
+    line-height: 1.5;
+}
+
+.celebration-close {
+    position: absolute;
+    top: 0.65rem;
+    right: 0.65rem;
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    place-items: center;
+    border: 1px solid rgba(169, 169, 255, 0.35);
+    border-radius: 50%;
+    background: rgba(11, 11, 66, 0.65);
+    color: rgba(255, 255, 255, 0.85);
+    font: inherit;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.celebration-close:hover {
+    border-color: #d0d0ff;
+    background: #4545a8;
+    color: #fff;
+}
+
+.celebration-close:focus-visible,
+#share-achievement:focus-visible {
+    outline: 2px solid #d0d0ff;
+    outline-offset: 3px;
+}
+
+#share-achievement {
+    margin-top: 0.7rem;
+    padding: 0.8rem 1.35rem;
+    border: 1px solid #ffd166;
+    border-radius: 999px;
+    background: #4545a8;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    transition: background-color 160ms ease, border-color 160ms ease,
+                transform 120ms ease;
+}
+
+#share-achievement:hover {
+    border-color: #ffe39a;
+    background: #5555b8;
+}
+
+#share-achievement:active {
+    transform: scale(0.98);
+}
+
 .app-dialog form {
     margin: 0;
 }
@@ -1260,11 +1374,16 @@ h3 {
     .app-dialog-content {
         padding: 1.4rem 1.15rem;
     }
+
+    .celebration-content {
+        padding: 2.5rem 1.2rem 1.5rem;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .toast-alert,
-    .app-dialog-actions button {
+    .app-dialog-actions button,
+    #share-achievement {
         transition: none;
     }
 }
