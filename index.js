@@ -10,8 +10,21 @@ $(function () {
     const $freeSquareInput = $("#free-square");
     const $boardManager = $("#board-manager");
     const $boardPicker = $("#board-picker");
+    const confettiCanvas = document.getElementById("confetti-canvas");
+    const bingoAnnouncement = document.getElementById("bingo-announcement");
 
+    const modeStorageKey = "bingo-board-mode-v1";
     let mode = "editing";
+    try {
+        const savedMode = window.localStorage.getItem(modeStorageKey);
+        if (savedMode === "editing" || savedMode === "playing") {
+            mode = savedMode;
+        }
+    } catch (error) {
+        console.warn("Could not read the saved board mode:", error);
+    }
+    let completedBingoLines = new Set();
+    let confettiAnimationFrame = 0;
     let columns = Number($widthInput.filter(":checked").val()) || 5;
     let rows = Number($heightInput.filter(":checked").val()) || 5;
     let freeSquare = $freeSquareInput.prop("checked");
@@ -411,6 +424,7 @@ $(function () {
                 .toggleClass("is-complete", isComplete)
                 .attr("aria-pressed", String(isComplete));
             saveBoardData();
+            celebrateNewBingoLines();
         });
 
         $cell.on("keydown", function (event) {
@@ -470,11 +484,159 @@ $(function () {
 
         updateFreeSquare();
         resizeGrid();
+        rememberCompletedBingoLines();
+    }
+
+    function getCompletedBingoLines() {
+        const cells = $grid.children(".bingo-cell").toArray();
+        const completedLines = new Map();
+        const isMarked = (index) =>
+            cells[index]?.classList.contains("is-complete") ||
+            cells[index]?.classList.contains("is-free-square");
+        const addIfComplete = (name, indexes) => {
+            if (indexes.every(isMarked)) completedLines.set(name, indexes);
+        };
+
+        for (let row = 0; row < rows; row++) {
+            addIfComplete(
+                `row-${row}`,
+                Array.from({ length: columns }, (_, column) => row * columns + column)
+            );
+        }
+
+        for (let column = 0; column < columns; column++) {
+            addIfComplete(
+                `column-${column}`,
+                Array.from({ length: rows }, (_, row) => row * columns + column)
+            );
+        }
+
+        if (rows === columns) {
+            addIfComplete(
+                "diagonal-down",
+                Array.from({ length: rows }, (_, index) => index * columns + index)
+            );
+            addIfComplete(
+                "diagonal-up",
+                Array.from({ length: rows }, (_, index) => index * columns + columns - index - 1)
+            );
+        }
+
+        return completedLines;
+    }
+
+    function rememberCompletedBingoLines() {
+        const lines = getCompletedBingoLines();
+        completedBingoLines = new Set(lines.keys());
+        updateBingoCellHighlights(lines);
+    }
+
+    function celebrateNewBingoLines() {
+        const currentLines = getCompletedBingoLines();
+        const hasNewLine = [...currentLines.keys()].some((line) => !completedBingoLines.has(line));
+        completedBingoLines = new Set(currentLines.keys());
+        updateBingoCellHighlights(currentLines);
+
+        if (!hasNewLine) return;
+
+        launchConfetti();
+        bingoAnnouncement.textContent = "";
+        requestAnimationFrame(() => {
+            bingoAnnouncement.textContent = "Congratulations! You got a bingo!";
+        });
+    }
+
+    function updateBingoCellHighlights(lines) {
+        const winningIndexes = new Set([...lines.values()].flat());
+        $grid.children(".bingo-cell").each(function (index) {
+            $(this).toggleClass("is-bingo-cell", winningIndexes.has(index));
+        });
+    }
+
+    function launchConfetti() {
+        if (
+            !confettiCanvas ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+            return;
+        }
+
+        const context = confettiCanvas.getContext("2d");
+        if (!context) return;
+
+        if (confettiAnimationFrame) {
+            cancelAnimationFrame(confettiAnimationFrame);
+        }
+
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const scale = Math.min(window.devicePixelRatio || 1, 2);
+        confettiCanvas.width = width * scale;
+        confettiCanvas.height = height * scale;
+        confettiCanvas.style.display = "block";
+        context.setTransform(scale, 0, 0, scale, 0, 0);
+
+        const colors = ["#ff6b8a", "#ffd166", "#7bdff2", "#b2f7a1", "#c8a2ff"];
+        const createParticle = () => ({
+            x: Math.random() * width,
+            y: -Math.random() * height,
+            vx: (Math.random() - 0.5) * 1.5,
+            vy: 1 + Math.random() * 10,
+            rotation: Math.random() * Math.PI,
+            spin: (Math.random() - 0.5) * 0.08,
+            size: 5 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)]
+        });
+        const particles = Array.from({ length: 500 }, createParticle);
+        const startTime = performance.now();
+
+        function animate(now) {
+            context.clearRect(0, 0, width, height);
+
+            particles.forEach((particle) => {
+                particle.x += particle.vx;
+                particle.y += particle.vy;
+                particle.vy += 0.04;
+                particle.rotation += particle.spin;
+
+                context.save();
+                context.translate(particle.x, particle.y);
+                context.rotate(particle.rotation);
+                context.fillStyle = particle.color;
+                context.fillRect(
+                    -particle.size / 2,
+                    -particle.size / 3,
+                    particle.size,
+                    particle.size * 0.65
+                );
+                context.restore();
+            });
+
+            const stillFalling = particles.some(
+                (particle) => particle.y < height + particle.size
+            );
+
+            if (stillFalling && now - startTime < 15000) {
+                confettiAnimationFrame = requestAnimationFrame(animate);
+            } else {
+                context.clearRect(0, 0, width, height);
+                confettiCanvas.style.display = "none";
+                confettiAnimationFrame = 0;
+            }
+        }
+
+        confettiAnimationFrame = requestAnimationFrame(animate);
     }
 
     function setMode(nextMode) {
         if (!sidebarOpen && nextMode === "editing") nextMode = "playing";
         mode = nextMode;
+
+        try {
+            window.localStorage.setItem(modeStorageKey, mode);
+        } catch (error) {
+            console.warn("Could not save the board mode:", error);
+        }
 
         $toggle.attr("data-mode", mode);
         $grid.attr("data-mode", mode);
@@ -924,6 +1086,7 @@ $(function () {
         
         updateFreeSquare();
         resizeGrid();
+        rememberCompletedBingoLines();
         saveBoardData();
     });
 
@@ -984,6 +1147,7 @@ $(function () {
         freeSquare = this.checked;
         updateFreeSquare();
         resizeGrid();
+        rememberCompletedBingoLines();
         saveBoardData();
     });
 
@@ -1007,11 +1171,13 @@ $(function () {
         shuffleableCells.forEach((cell, index) => {
             const editor = cell.querySelector(".cell-editor") || cell;
             editor.textContent = entries[index].text;
+            if (!entries[index].text.trim()) editor.innerHTML = "<br>";
 
             $(cell)
                 .toggleClass("is-empty", editor.textContent.trim() === "")
                 .toggleClass("is-complete", entries[index].complete);
         });
+        rememberCompletedBingoLines();
             saveBoardData();
     });
 
@@ -1028,11 +1194,12 @@ $(function () {
             .removeClass("is-complete")
             .addClass("is-empty")
             .removeAttr("aria-pressed");
+        rememberCompletedBingoLines();
         saveBoardData();
     });
 
     buildGrid();
-    setMode("editing");
+    setMode(mode);
 
     if ("ResizeObserver" in window) {
         new ResizeObserver(resizeGrid).observe($boardCanvas[0]);
