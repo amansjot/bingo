@@ -15,37 +15,40 @@ $(function () {
     let freeSquare = $freeSquareInput.prop("checked");
     const storageKey = "bingo-board-v1";
 
+    function normalizeBoardData(board) {
+        const validDimension = (value) =>
+            Number.isInteger(value) && value >= 3 && value <= 6;
+
+        if (
+            !board ||
+            board.version !== 1 ||
+            !validDimension(board.width) ||
+            !validDimension(board.height) ||
+            !Array.isArray(board.cells) ||
+            board.cells.length !== board.width * board.height
+        ) {
+            return null;
+        }
+
+        return {
+            version: 1,
+            title: typeof board.title === "string" ? board.title : "My 2027 Bingo Board",
+            width: board.width,
+            height: board.height,
+            freeSquare: typeof board.freeSquare === "boolean" ? board.freeSquare : true,
+            cells: board.cells.map((cell) => ({
+                text: typeof cell?.text === "string" ? cell.text : "",
+                complete: Boolean(cell?.complete)
+            }))
+        };
+    }
+
     function loadSavedBoard() {
         try {
             const serializedBoard = window.localStorage.getItem(storageKey);
             if (!serializedBoard) return null;
 
-            const board = JSON.parse(serializedBoard);
-            const validDimension = (value) =>
-                Number.isInteger(value) && value >= 3 && value <= 6;
-
-            if (
-                !board ||
-                board.version !== 1 ||
-                !validDimension(board.width) ||
-                !validDimension(board.height) ||
-                !Array.isArray(board.cells) ||
-                board.cells.length !== board.width * board.height
-            ) {
-                return null;
-            }
-
-            return {
-                version: 1,
-                title: typeof board.title === "string" ? board.title : "My 2027 Bingo Board",
-                width: board.width,
-                height: board.height,
-                freeSquare: typeof board.freeSquare === "boolean" ? board.freeSquare : true,
-                cells: board.cells.map((cell) => ({
-                    text: typeof cell?.text === "string" ? cell.text : "",
-                    complete: Boolean(cell?.complete)
-                }))
-            };
+            return normalizeBoardData(JSON.parse(serializedBoard));
         } catch (error) {
             console.warn("Could not load the saved Bingo board:", error);
             return null;
@@ -156,25 +159,33 @@ $(function () {
         return $cell;
     }
 
-    function buildGrid() {
+    function buildGrid(boardData = null) {
         const savedCells = new Map();
 
-        $grid.children(".bingo-cell").each(function (index) {
-            const oldRow = Math.floor(index / columns);
-            const oldColumn = index % columns;
-
-            savedCells.set(`${oldRow},${oldColumn}`, {
-                text: this.textContent,
-                complete: $(this).hasClass("is-complete")
-            });
-        });
-
-        if (!$grid.children(".bingo-cell").length && savedBoard) {
-            savedBoard.cells.forEach((cell, index) => {
-                const row = Math.floor(index / savedBoard.width);
-                const column = index % savedBoard.width;
+        if (boardData) {
+            boardData.cells.forEach((cell, index) => {
+                const row = Math.floor(index / boardData.width);
+                const column = index % boardData.width;
                 savedCells.set(`${row},${column}`, cell);
             });
+        } else {
+            $grid.children(".bingo-cell").each(function (index) {
+                const oldRow = Math.floor(index / columns);
+                const oldColumn = index % columns;
+
+                savedCells.set(`${oldRow},${oldColumn}`, {
+                    text: this.textContent,
+                    complete: $(this).hasClass("is-complete")
+                });
+            });
+
+            if (!$grid.children(".bingo-cell").length && savedBoard) {
+                savedBoard.cells.forEach((cell, index) => {
+                    const row = Math.floor(index / savedBoard.width);
+                    const column = index % savedBoard.width;
+                    savedCells.set(`${row},${column}`, cell);
+                });
+            }
         }
 
         $grid.empty();
@@ -215,7 +226,6 @@ $(function () {
     }
 
     const $shareButton = $("#share-board");
-    const coarsePointer = window.matchMedia("(pointer: coarse)");
 
     function getBoardData() {
         return {
@@ -412,19 +422,7 @@ $(function () {
         });
     }
 
-    function updateShareButtonLabel() {
-        const canShare = typeof navigator.share === "function";
-        $shareButton.text(
-            canShare && coarsePointer.matches
-                ? "Share my Board!"
-                : "Download my Board!"
-        );
-    }
-
-    updateShareButtonLabel();
-    coarsePointer.addEventListener?.("change", updateShareButtonLabel);
-
-    $("#share-board").on("click", async function () {
+    $shareButton.on("click", async function () {
         const section = $boardSection[0];
         const title = $titleInput.val().trim() || "My Bingo Board";
 
@@ -490,8 +488,22 @@ $(function () {
             });
 
             const filename = `${title.replace(/[^\w-]+/g, "-") || "bingo-board"}.png`;
-            downloadFile(filename, blob, "image/png");
+            const imageFile = new File([blob], filename, { type: "image/png" });
+
+            if (
+                typeof navigator.share === "function" &&
+                typeof navigator.canShare === "function" &&
+                navigator.canShare({ files: [imageFile] })
+            ) {
+                await navigator.share({
+                    files: [imageFile],
+                    title
+                });
+            } else {
+                downloadFile(filename, blob, "image/png");
+            }
         } catch (error) {
+            if (error.name === "AbortError") return;
             console.error("Could not save board image:", error);
         }
     });
@@ -505,6 +517,48 @@ $(function () {
         const filename = `${board.title.replace(/[^\w-]+/g, "-") || "bingo-board"}.json`;
 
         downloadFile(filename, JSON.stringify(board, null, 2), "application/json");
+    });
+
+    const $importFile = $("#import-board-file");
+
+    $("#import-board").on("click", function () {
+        $importFile.trigger("click");
+    });
+
+    $importFile.on("change", async function () {
+        const file = this.files?.[0];
+        if (!file) return;
+
+        try {
+            const importedBoard = normalizeBoardData(JSON.parse(await file.text()));
+            if (!importedBoard) {
+                window.alert("That file isn't a valid Bingo board backup.");
+                return;
+            }
+
+            if (!window.confirm("Importing this backup will replace your current board. Continue?")) {
+                return;
+            }
+
+            columns = importedBoard.width;
+            rows = importedBoard.height;
+            freeSquare = importedBoard.freeSquare;
+
+            $widthInput.filter(`[value="${columns}"]`).prop("checked", true);
+            $heightInput.filter(`[value="${rows}"]`).prop("checked", true);
+            $freeSquareInput.prop("checked", freeSquare);
+            $titleInput.val(importedBoard.title);
+            $boardTitle.text(importedBoard.title);
+            document.title = importedBoard.title.trim() || "Bingo!";
+
+            buildGrid(importedBoard);
+            saveBoardData();
+        } catch (error) {
+            console.error("Could not import Bingo board:", error);
+            window.alert("Couldn't read that JSON file. Please choose a valid Bingo backup.");
+        } finally {
+            this.value = "";
+        }
     });
 
     $titleInput.on("input", function () {

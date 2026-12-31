@@ -92,17 +92,27 @@
             <h2>Play</h2>
             <p>Select squares on your board as you complete them.</p>
 
-            <section class="share-panel" aria-labelledby="share-heading">
-                <h3 id="share-heading">Share &amp; Save</h3>
+            <section class="share-panel" aria-labelledby="save-heading">
+                <h3 id="save-heading">Save</h3>
 
-                <button type="button" id="share-board">Share my Board!</button>
-                <button type="button" id="print-board">Print Board</button>
+                <button type="button" id="share-board">Download / Share</button>
+                <button type="button" id="print-board">Print</button>
+            </section>
 
-                <div class="export-option">
-                    <button type="button" id="export-board">Export JSON</button>
-                    <p>
-                        Save a backup of your board's data to move your board to any device.
-                    </p>
+            <section class="board-data-panel" aria-labelledby="board-data-heading">
+                <h3 id="board-data-heading">Board Data</h3>
+
+                <div class="board-data-actions">
+                    <div class="export-option">
+                        <button type="button" id="import-board">Import JSON</button>
+                        <input id="import-board-file" type="file" accept=".json,application/json" hidden>
+                        <p>Restore a board from a JSON backup. This replaces your current board.</p>
+                    </div>
+
+                    <div class="export-option">
+                        <button type="button" id="export-board">Export JSON</button>
+                        <p>Save a backup to move your board to another device. No account needed.</p>
+                    </div>
                 </div>
             </section>
         </section>
