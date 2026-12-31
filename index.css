@@ -627,25 +627,21 @@ h3 {
     outline-offset: 2px;
 }
 
-.share-panel,
-.board-data-panel {
+.share-panel {
     display: grid;
     gap: 0.75rem;
     margin-top: 2.5rem;
     text-align: left;
 }
 
-.share-panel h3,
-.board-data-panel h3 {
+.share-panel h3 {
     margin: 0;
     margin-bottom: 0.25rem;
     font-weight: 700;
     text-align: left;
 }
 
-.share-panel > button,
-.board-data-panel button,
-.export-option > button {
+.share-panel > button {
     width: 100%;
     padding: 0.7rem 0.8rem;
     border: 1px solid rgba(169, 169, 255, 0.3);
@@ -659,38 +655,20 @@ h3 {
                 transform 120ms ease;
 }
 
-.share-panel > button:hover,
-.board-data-panel button:hover,
-.export-option > button:hover {
+.share-panel > button:hover {
     border-color: rgba(169, 169, 255, 0.75);
     background: #191956;
 }
 
-.share-panel > button:active,
-.board-data-panel button:active,
-.export-option > button:active {
+.share-panel > button:active {
     transform: scale(0.98);
 }
 
-.share-panel > button:focus-visible,
-.board-data-panel button:focus-visible,
-.export-option > button:focus-visible {
+.share-panel > button:focus-visible {
     outline: 2px solid #a9a9ff;
     outline-offset: 2px;
 }
 
-.export-option {
-    display: grid;
-    gap: 0.5rem;
-}
-
-.export-option p {
-    margin: 0;
-    color: rgba(255, 255, 255, 0.68);
-    font-size: 0.85rem;
-    line-height: 1.5;
-    text-align: left;
-}
 .share-link-status {
     min-height: 1.25em;
     margin: 0;
@@ -700,24 +678,19 @@ h3 {
     text-align: left;
 }
 
-.board-data-actions {
-    display: grid;
-    gap: 0.75rem;
-}
-
-#share-board {
+#copy-board-link {
     border-color: #a9a9ff;
     background: #4545a8;
     font-weight: 700;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
 }
 
-#share-board:hover {
+#copy-board-link:hover {
     border-color: #d0d0ff;
     background: #5555b8;
 }
 
-#share-board:active {
+#copy-board-link:active {
     background: #38388f;
 }
 
@@ -917,9 +890,11 @@ h3 {
         transition: none;
     }
 
-    .share-panel > button,
-    .board-data-panel button,
-    .export-option > button {
+    .share-panel > button {
+        transition: none;
+    }
+
+    #copy-board-link {
         transition: none;
     }
 
@@ -949,6 +924,11 @@ h3 {
 
     #grid[data-mode="playing"] .bingo-cell::before {
         display: none !important;
+    }
+
+    #grid[data-mode="playing"] .bingo-cell.is-bingo-cell {
+        background: transparent !important;
+        box-shadow: none !important;
     }
 
     body {

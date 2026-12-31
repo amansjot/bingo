@@ -30,13 +30,14 @@
                 <button type="button" id="new-board">New Board</button>
                 <button type="button" id="saved-import-board">Import JSON</button>
             </div>
+            <input id="import-board-file" type="file" accept=".json,application/json" hidden>
             <label for="board-picker">Current board</label>
             <select id="board-picker"></select>
         </section>
 
         <div class="title">
-            <h1>2027 Bingo</h1>
-            <h3>Set your goals for the new year!</h3>
+            <h1>Bingo Builder</h1>
+            <h3>Create your own bingo boards.<br>Always free. No ads. No signups.</h3>
         </div>
 
         <div class="mode-toggle" id="mode-toggle" data-mode="editing"
@@ -45,7 +46,7 @@
                 Customize
             </button>
             <button type="button" data-mode-choice="playing" aria-pressed="false">
-                Play & Share
+                Play
             </button>
         </div>
 
@@ -113,33 +114,16 @@
         </section>
 
         <section class="mode-panel" data-mode-panel="playing" hidden>
-            <h2>Play</h2>
-            <p>Select squares on your board as you complete them.</p>
+            <p>Play your creation! Click on a cell to mark it as complete.</p>
 
             <section class="share-panel" aria-labelledby="save-heading">
-                <h3 id="save-heading">Save</h3>
-
-                <button type="button" id="share-board">Download / Share</button>
-                <button type="button" id="print-board">Print</button>
-                <button type="button" id="copy-board-link">Copy Board Link</button>
+                <button type="button" id="copy-board-link">Copy Playable Link</button>
+                <button type="button" id="print-board">Print My Board</button>
+                <button type="button" id="share-board" hidden>
+                    Share Image
+                </button>
+                <button type="button" id="export-board">Export JSON</button>
                 <p id="share-link-status" class="share-link-status" aria-live="polite"></p>
-            </section>
-
-            <section class="board-data-panel" aria-labelledby="board-data-heading">
-                <h3 id="board-data-heading">Board Data</h3>
-
-                <div class="board-data-actions">
-                    <div class="export-option">
-                        <button type="button" id="import-board">Import JSON</button>
-                        <input id="import-board-file" type="file" accept=".json,application/json" hidden>
-                        <p>Restore a board from a JSON backup. This replaces your current board.</p>
-                    </div>
-
-                    <div class="export-option">
-                        <button type="button" id="export-board">Export JSON</button>
-                        <p>Save a backup to move your board to another device. No account needed.</p>
-                    </div>
-                </div>
             </section>
         </section>
     </aside>

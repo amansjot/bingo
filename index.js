@@ -14,6 +14,17 @@ $(function () {
     const $boardPicker = $("#board-picker");
     const confettiCanvas = document.getElementById("confetti-canvas");
     const bingoAnnouncement = document.getElementById("bingo-announcement");
+    const $shareImageButton = $("#share-board");
+    let canShareImage = false;
+    try {
+        const testImage = new File([], "share-test.png", { type: "image/png" });
+        canShareImage = typeof navigator.share === "function" &&
+            typeof navigator.canShare === "function" &&
+            navigator.canShare({ files: [testImage] });
+    } catch (error) {
+        canShareImage = false;
+    }
+    $shareImageButton.prop("hidden", !canShareImage);
 
     const modeStorageKey = "bingo-board-mode-v1";
     let mode = "editing";
@@ -591,7 +602,7 @@ $(function () {
             x: Math.random() * width,
             y: -Math.random() * height,
             vx: (Math.random() - 0.5) * 1.5,
-            vy: 1 + Math.random() * 10,
+            vy: 1 + Math.random() * 20,
             rotation: Math.random() * Math.PI,
             spin: (Math.random() - 0.5) * 0.08,
             size: 5 + Math.random() * 6,
@@ -606,7 +617,7 @@ $(function () {
             particles.forEach((particle) => {
                 particle.x += particle.vx;
                 particle.y += particle.vy;
-                particle.vy += 0.04;
+                particle.vy += 0.15;
                 particle.rotation += particle.spin;
 
                 context.save();
@@ -703,7 +714,7 @@ $(function () {
         try {
             if (navigator.clipboard?.writeText) {
                 await navigator.clipboard.writeText(shareUrl);
-                $status.text("Board link copied. Anyone with it can open this board.");
+                $status.text("Board link copied. Anyone with it can try out your board!");
             } else {
                 window.prompt("Copy this link to share your board:", shareUrl);
             }
@@ -979,18 +990,8 @@ $(function () {
             const filename = `${title.replace(/[^\w-]+/g, "-") || "bingo-board"}.png`;
             const imageFile = new File([blob], filename, { type: "image/png" });
 
-            if (
-                typeof navigator.share === "function" &&
-                typeof navigator.canShare === "function" &&
-                navigator.canShare({ files: [imageFile] })
-            ) {
-                await navigator.share({
-                    files: [imageFile],
-                    title
-                });
-            } else {
-                downloadFile(filename, blob, "image/png");
-            }
+            if (!navigator.canShare({ files: [imageFile] })) return;
+            await navigator.share({ files: [imageFile], title });
         } catch (error) {
             if (error.name === "AbortError") return;
             console.error("Could not save board image:", error);
@@ -1009,15 +1010,8 @@ $(function () {
     });
 
     const $importFile = $("#import-board-file");
-    let importAsNewBoard = false;
-
-    $("#import-board").on("click", function () {
-        importAsNewBoard = false;
-        $importFile.trigger("click");
-    });
 
     $("#saved-import-board").on("click", function () {
-        importAsNewBoard = true;
         $importFile.trigger("click");
     });
 
@@ -1032,34 +1026,10 @@ $(function () {
                 return;
             }
 
-            if (importAsNewBoard) {
-                const board = { ...importedBoard, id: createBoardId() };
-                boardLibrary.boards.push(board);
-                activateBoard(board);
-                setMode("editing");
-                return;
-            }
-
-            if (!window.confirm("Importing this backup will replace your current board. Continue?")) {
-                return;
-            }
-
-            columns = importedBoard.width;
-            rows = importedBoard.height;
-            freeSquare = importedBoard.freeSquare;
-
-            $widthInput.filter(`[value="${columns}"]`).prop("checked", true);
-            $heightInput.filter(`[value="${rows}"]`).prop("checked", true);
-            $freeSquareInput.prop("checked", freeSquare);
-            $titleInput.val(importedBoard.title);
-            $boardTitle.text(importedBoard.title);
-            $authorInput.val(importedBoard.author);
-            $boardAuthor.text(importedBoard.author ? `by ${importedBoard.author}` : "")
-                .prop("hidden", !importedBoard.author.trim());
-            document.title = importedBoard.title.trim() || "Bingo!";
-
-            buildGrid(importedBoard);
-            saveBoardData();
+            const board = { ...importedBoard, id: createBoardId() };
+            boardLibrary.boards.push(board);
+            activateBoard(board);
+            setMode("editing");
         } catch (error) {
             console.error("Could not import Bingo board:", error);
             window.alert("Couldn't read that JSON file. Please choose a valid Bingo backup.");
