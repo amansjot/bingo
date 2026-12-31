@@ -191,6 +191,7 @@ $(function () {
 
     let boardLibrary = loadBoardLibrary();
     let activeBoardId = boardLibrary.activeBoardId;
+    let transientSharedBoard = null;
     const linkedBoard = getBoardFromShareUrl();
 
     if (linkedBoard) {
@@ -199,13 +200,13 @@ $(function () {
             activeBoardId = matchingLocalBoard.id;
             boardLibrary.activeBoardId = activeBoardId;
         } else {
-            boardLibrary.boards.push(linkedBoard);
+            transientSharedBoard = linkedBoard;
             activeBoardId = linkedBoard.id;
-            boardLibrary.activeBoardId = activeBoardId;
         }
     }
 
-    let savedBoard = boardLibrary.boards.find((board) => board.id === activeBoardId);
+    let savedBoard = transientSharedBoard ||
+        boardLibrary.boards.find((board) => board.id === activeBoardId);
     if (!savedBoard) {
         savedBoard = createEmptyBoard();
         boardLibrary = { version: 1, activeBoardId: savedBoard.id, boards: [savedBoard] };
@@ -237,13 +238,31 @@ $(function () {
         boardLibrary.boards.forEach((board) => {
             $("<option>", { value: board.id, text: board.title }).appendTo($boardPicker);
         });
+        if (transientSharedBoard) {
+            $("<option>", {
+                value: transientSharedBoard.id,
+                text: `${transientSharedBoard.title} (shared, not saved)`
+            }).appendTo($boardPicker);
+        }
         $boardPicker.val(activeBoardId);
-        $("#delete-board").prop("disabled", boardLibrary.boards.length < 2);
+        $("#delete-board").prop(
+            "disabled",
+            boardLibrary.boards.length < 2 ||
+                transientSharedBoard?.id === activeBoardId
+        );
     }
 
     function activateBoard(board) {
+        if (linkedBoard && board.id !== linkedBoard.id && window.location.hash.startsWith("#bingo=")) {
+            const url = new URL(window.location.href);
+            url.hash = "";
+            window.history.replaceState(window.history.state, "", url);
+        }
+
         activeBoardId = board.id;
-        boardLibrary.activeBoardId = board.id;
+        const isTransientSharedBoard = transientSharedBoard?.id === board.id &&
+            !boardLibrary.boards.some((item) => item.id === board.id);
+        if (!isTransientSharedBoard) boardLibrary.activeBoardId = board.id;
         savedBoard = board;
         columns = board.width;
         rows = board.height;
@@ -259,7 +278,7 @@ $(function () {
         $grid.empty();
         buildGrid(board);
         refreshBoardPicker();
-        persistBoardLibrary();
+        if (!isTransientSharedBoard) persistBoardLibrary();
     }
 
     refreshBoardPicker();
@@ -473,14 +492,20 @@ $(function () {
         const boardIndex = boardLibrary.boards.findIndex((item) => item.id === activeBoardId);
 
         if (boardIndex === -1) {
-            boardLibrary.boards.push(board);
+            if (transientSharedBoard?.id === activeBoardId) {
+                transientSharedBoard = board;
+            } else {
+                boardLibrary.boards.push(board);
+            }
         } else {
             boardLibrary.boards[boardIndex] = board;
         }
 
         savedBoard = board;
         refreshBoardPicker();
-        persistBoardLibrary();
+        if (boardIndex !== -1 || transientSharedBoard?.id !== activeBoardId) {
+            persistBoardLibrary();
+        }
     }
 
     function downloadFile(filename, content, type) {
@@ -749,8 +774,15 @@ $(function () {
     });
 
     const $importFile = $("#import-board-file");
+    let importAsNewBoard = false;
 
     $("#import-board").on("click", function () {
+        importAsNewBoard = false;
+        $importFile.trigger("click");
+    });
+
+    $("#saved-import-board").on("click", function () {
+        importAsNewBoard = true;
         $importFile.trigger("click");
     });
 
@@ -762,6 +794,14 @@ $(function () {
             const importedBoard = normalizeBoardData(JSON.parse(await file.text()));
             if (!importedBoard) {
                 window.alert("That file isn't a valid Bingo board backup.");
+                return;
+            }
+
+            if (importAsNewBoard) {
+                const board = { ...importedBoard, id: createBoardId() };
+                boardLibrary.boards.push(board);
+                activateBoard(board);
+                setMode("editing");
                 return;
             }
 
@@ -849,7 +889,9 @@ $(function () {
     });
 
     $boardPicker.on("change", function () {
-        const board = boardLibrary.boards.find((item) => item.id === this.value);
+        const board = transientSharedBoard?.id === this.value
+            ? transientSharedBoard
+            : boardLibrary.boards.find((item) => item.id === this.value);
         if (board) activateBoard(board);
     });
 
@@ -861,20 +903,6 @@ $(function () {
         boardLibrary.boards.push(board);
         activateBoard(board);
         setMode("editing");
-    });
-
-    $("#rename-board").on("click", function () {
-        const board = boardLibrary.boards.find((item) => item.id === activeBoardId);
-        if (!board) return;
-
-        const title = window.prompt("Rename this board:", board.title);
-        if (title === null || !title.trim()) return;
-
-        board.title = title.trim();
-        $titleInput.val(board.title);
-        $boardTitle.text(board.title);
-        document.title = board.title || "Bingo!";
-        saveBoardData();
     });
 
     $("#delete-board").on("click", function () {

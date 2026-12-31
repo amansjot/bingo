@@ -26,13 +26,12 @@
         </button>
 
         <section class="board-manager" id="board-manager" aria-label="Manage saved boards" hidden>
-            <label for="board-picker">Saved boards</label>
-            <select id="board-picker"></select>
             <div class="board-manager-actions">
-                <button type="button" id="new-board">New</button>
-                <button type="button" id="rename-board">Rename</button>
-                <button type="button" id="delete-board">Delete</button>
+                <button type="button" id="new-board">New Board</button>
+                <button type="button" id="saved-import-board">Import JSON</button>
             </div>
+            <label for="board-picker">Current board</label>
+            <select id="board-picker"></select>
         </section>
 
         <div class="title">
@@ -101,6 +100,10 @@
                     <input id="free-square" type="checkbox" checked>
                 </label>
             </fieldset>
+
+            <button type="button" class="danger-button" id="delete-board">
+                Delete Board
+            </button>
         </section>
 
         <section class="mode-panel" data-mode-panel="playing" hidden>

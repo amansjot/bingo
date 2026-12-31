@@ -152,6 +152,12 @@ body.sidebar-collapsed .sidebar-toggle {
     background: rgba(11, 11, 66, 0.55);
 }
 
+.board-manager h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    text-align: left;
+}
+
 .board-manager label {
     color: rgba(255, 255, 255, 0.78);
     font-size: 0.9rem;
@@ -170,12 +176,13 @@ body.sidebar-collapsed .sidebar-toggle {
 
 .board-manager-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.4rem;
+    margin-bottom: 0.5rem;
 }
 
 .board-manager-actions button {
-    padding: 0.55rem 0.3rem;
+    padding: 0.65rem 0.4rem;
 }
 
 .board-manager button:disabled {
@@ -717,6 +724,39 @@ h3 {
     cursor: pointer;
 }
 
+.danger-button {
+    width: 100%;
+    margin-top: 1.25rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid rgba(255, 128, 145, 0.55);
+    border-radius: 0.6rem;
+    background: rgba(132, 34, 57, 0.32);
+    color: #ffd8df;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease,
+                transform 120ms ease;
+}
+
+.danger-button:not(:disabled):hover {
+    border-color: #ff9eae;
+    background: rgba(160, 42, 68, 0.62);
+}
+
+.danger-button:not(:disabled):active {
+    transform: scale(0.98);
+}
+
+.danger-button:focus-visible {
+    outline: 2px solid #ff9eae;
+    outline-offset: 2px;
+}
+
+.danger-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
 .bingo-cell.is-free-square::after {
     position: absolute;
     z-index: -1;
@@ -855,6 +895,10 @@ h3 {
     }
 
     .board-actions button {
+        transition: none;
+    }
+
+    .danger-button {
         transition: none;
     }
 
