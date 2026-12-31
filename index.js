@@ -7,10 +7,12 @@ $(function () {
     const $widthInput = $('input[name="board-width"]');
     const $heightInput = $('input[name="board-height"]');
     const $boardSection = $(".board-section");
+    const $freeSquareInput = $("#free-square");
 
     let mode = "editing";
     let columns = Number($widthInput.filter(":checked").val()) || 5;
     let rows = Number($heightInput.filter(":checked").val()) || 5;
+    let freeSquare = $freeSquareInput.prop("checked");
 
     function resizeGrid() {
         const canvas = $boardCanvas[0];
@@ -125,6 +127,7 @@ $(function () {
             }
         }
 
+        updateFreeSquare();
         resizeGrid();
     }
 
@@ -435,8 +438,14 @@ $(function () {
     });
 
     $titleInput.on("input", function () {
+        const title = this.value.trim();
+
         $boardTitle.text(this.value);
+        document.title = title || "Bingo!";
     });
+
+    // Set the tab title on initial page load too.
+    document.title = $titleInput.val().trim() || "Bingo!";
 
     $widthInput.add($heightInput).on("change", function () {
         const previousColumns = columns;
@@ -465,12 +474,30 @@ $(function () {
                     .appendTo($grid);
             }
         }
-
+        
+        updateFreeSquare();
         resizeGrid();
     });
 
     $toggle.on("click", "button", function () {
         setMode($(this).data("mode-choice"));
+    });
+
+    function updateFreeSquare() {
+        $grid.children(".bingo-cell").each(function (index) {
+            const row = Math.floor(index / columns);
+            const column = index % columns;
+            const isCenter = row === Math.floor(rows / 2) &&
+                             column === Math.floor(columns / 2);
+
+            $(this).toggleClass("is-free-square", freeSquare && isCenter);
+        });
+    }
+
+    $freeSquareInput.on("change", function () {
+        freeSquare = this.checked;
+        updateFreeSquare();
+        resizeGrid();
     });
 
     buildGrid();

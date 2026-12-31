@@ -4,9 +4,12 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	
-    <title>Year in Bingo</title>
+    <title>Bingo!</title>
     
+    <link rel="icon" href="assets/favicon.ico" type="image/x-icon">
+
 	<link rel="stylesheet" href="index.css">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geomini:wght@300;400;700&display=swap" rel="stylesheet">
@@ -18,8 +21,8 @@
 <body>
     <aside class="sidebar">
         <div class="title">
-            <h1>Year in Bingo</h1>
-            <h3>Create your 2027 bingo board!</h3>
+            <h1>2027 Bingo</h1>
+            <h3>Set your goals for the new year!</h3>
         </div>
 
         <div class="mode-toggle" id="mode-toggle" data-mode="editing"
@@ -69,6 +72,14 @@
                         <label for="height-6">6</label>
                     </div>
                 </div>
+            </fieldset>
+
+            <fieldset class="free-square-control">
+                <legend>Free square</legend>
+                <label class="free-square-option" for="free-square">
+                    <span>Enable center star</span>
+                    <input id="free-square" type="checkbox" checked>
+                </label>
             </fieldset>
         </section>
 
