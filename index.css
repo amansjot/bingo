@@ -217,10 +217,26 @@ h3 {
     container-type: size;
 }
 
-#board-title {
+.board-heading {
     flex: 0 0 auto;
     margin: 0 0 1rem;
+}
+
+#board-title {
+    margin: 0;
     font-size: clamp(1.25rem, 3vw, 2rem);
+}
+
+#board-author {
+    margin: 0.5rem 0 0.2rem;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.85rem;
+    font-style: italic;
+    line-height: 1.25;
+}
+
+#board-author[hidden] {
+    display: none;
 }
 
 .board-canvas {
@@ -424,7 +440,8 @@ h3 {
     text-align: left;
 }
 
-#board-title-input {
+#board-title-input,
+#board-author-input {
     width: 100%;
     min-width: 0;
     padding: 0.75rem 0.9rem;
@@ -442,12 +459,14 @@ h3 {
         box-shadow 160ms ease;
 }
 
-#board-title-input:hover {
+#board-title-input:hover,
+#board-author-input:hover {
     border-color: rgba(169, 169, 255, 0.65);
     background-color: #10104b;
 }
 
-#board-title-input:focus {
+#board-title-input:focus,
+#board-author-input:focus {
     border-color: #a9a9ff;
     background-color: #10104b;
     box-shadow:
@@ -456,15 +475,18 @@ h3 {
     outline: none;
 }
 
-#board-title-input:active {
+#board-title-input:active,
+#board-author-input:active {
     background-color: #151553;
 }
 
-#board-title-input::placeholder {
+#board-title-input::placeholder,
+#board-author-input::placeholder {
     color: rgba(255, 255, 255, 0.45);
 }
 
-#board-title-input:focus-visible {
+#board-title-input:focus-visible,
+#board-author-input:focus-visible {
     outline: 2px solid #a9a9ff;
     outline-offset: 3px;
 }
@@ -878,7 +900,8 @@ h3 {
         transition: none;
     }
 
-    #board-title-input {
+    #board-title-input,
+    #board-author-input {
         transition: none;
     }
 
@@ -949,9 +972,17 @@ h3 {
         background: #fff;
     }
 
-    #board-title {
+    .board-heading {
         margin-bottom: 1rem;
+    }
+
+    #board-title {
         font-size: 2rem;
+    }
+
+    #board-author {
+        color: #333;
+        font-size: 0.95rem;
     }
 
     .board-canvas {
@@ -962,7 +993,9 @@ h3 {
     }
 
     #board-title,
-    .bingo-cell {
+    #board-author,
+    .bingo-cell,
+    .bingo-cell .cell-editor {
         color: #111;
     }
 

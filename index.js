@@ -3,6 +3,8 @@ $(function () {
     const $toggle = $("#mode-toggle");
     const $titleInput = $("#board-title-input");
     const $boardTitle = $("#board-title");
+    const $authorInput = $("#board-author-input");
+    const $boardAuthor = $("#board-author");
     const $boardCanvas = $(".board-canvas");
     const $widthInput = $('input[name="board-width"]');
     const $heightInput = $('input[name="board-height"]');
@@ -85,6 +87,7 @@ $(function () {
         return {
             version: 1,
             title: typeof board.title === "string" ? board.title : "My 2027 Bingo Board",
+            author: typeof board.author === "string" ? board.author : "",
             width: board.width,
             height: board.height,
             freeSquare: typeof board.freeSquare === "boolean" ? board.freeSquare : true,
@@ -150,6 +153,7 @@ $(function () {
             id: createBoardId(),
             version: 1,
             title,
+            author: "",
             width: 5,
             height: 5,
             freeSquare: true,
@@ -234,6 +238,9 @@ $(function () {
         $heightInput.filter(`[value="${rows}"]`).prop("checked", true);
         $titleInput.val(savedBoard.title);
         $boardTitle.text(savedBoard.title);
+        $authorInput.val(savedBoard.author);
+        $boardAuthor.text(savedBoard.author ? `by ${savedBoard.author}` : "")
+            .prop("hidden", !savedBoard.author.trim());
         $freeSquareInput.prop("checked", freeSquare);
         document.title = savedBoard.title.trim() || "Bingo!";
     }
@@ -286,6 +293,9 @@ $(function () {
         $freeSquareInput.prop("checked", freeSquare);
         $titleInput.val(board.title);
         $boardTitle.text(board.title);
+        $authorInput.val(board.author);
+        $boardAuthor.text(board.author ? `by ${board.author}` : "")
+            .prop("hidden", !board.author.trim());
         document.title = board.title.trim() || "Bingo!";
 
         $grid.empty();
@@ -663,6 +673,7 @@ $(function () {
         return {
             version: 1,
             title: $titleInput.val().trim() || "My Bingo Board",
+            author: $authorInput.val().trim(),
             width: columns,
             height: rows,
             freeSquare,
@@ -737,7 +748,8 @@ $(function () {
     function makeBoardSvg(board) {
         const cellSize = 160;
         const gridX = 0;
-        const gridY = 76;
+        const author = String(board.author || "").trim();
+        const gridY = author ? 100 : 76;
         const width = board.width * cellSize;
         const height = board.height * cellSize;
         const escapeXml = (text) => String(text).replace(/[&<>"']/g, (char) => ({
@@ -773,6 +785,7 @@ $(function () {
                   font-size="28" font-weight="bold" text-anchor="middle">
                 ${escapeXml(board.title)}
             </text>
+                        ${author ? `<text x="${width / 2}" y="72" fill="#d0d0e8" font-family="sans-serif" font-size="16" font-style="italic" text-anchor="middle">by ${escapeXml(author)}</text>` : ""}
             ${cellMarkup}
         </svg>`;
     }
@@ -780,7 +793,8 @@ $(function () {
     function makeBoardPng(board) {
         const cellSize = 160;
         const padding = 32;
-        const titleHeight = 72;
+        const author = String(board.author || "").trim();
+        const titleHeight = author ? 96 : 72;
         const width = board.width * cellSize + padding * 2;
         const height = board.height * cellSize + titleHeight + padding * 2;
         const scale = 2;
@@ -799,6 +813,12 @@ $(function () {
         context.textAlign = "center";
         context.textBaseline = "middle";
         context.fillText(board.title, width / 2, padding + titleHeight / 2);
+
+        if (author) {
+            context.fillStyle = "#d0d0e8";
+            context.font = "italic 16px Geomini, sans-serif";
+            context.fillText(`by ${author}`, width / 2, padding + 70);
+        }
 
         const gridX = padding;
         const gridY = padding + titleHeight;
@@ -1033,6 +1053,9 @@ $(function () {
             $freeSquareInput.prop("checked", freeSquare);
             $titleInput.val(importedBoard.title);
             $boardTitle.text(importedBoard.title);
+            $authorInput.val(importedBoard.author);
+            $boardAuthor.text(importedBoard.author ? `by ${importedBoard.author}` : "")
+                .prop("hidden", !importedBoard.author.trim());
             document.title = importedBoard.title.trim() || "Bingo!";
 
             buildGrid(importedBoard);
@@ -1050,6 +1073,12 @@ $(function () {
 
         $boardTitle.text(this.value);
         document.title = title || "Bingo!";
+        saveBoardData();
+    });
+
+    $authorInput.on("input", function () {
+        const author = this.value.trim();
+        $boardAuthor.text(author ? `by ${author}` : "").prop("hidden", !author);
         saveBoardData();
     });
 

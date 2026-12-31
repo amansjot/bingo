@@ -56,6 +56,12 @@
                        value="My 2027 Bingo Board" maxlength="60">
             </div>
 
+            <div class="board-title-control" id="board-author-control">
+                <label for="board-author-input">Board author</label>
+                <input id="board-author-input" type="text" maxlength="60"
+                       placeholder="Optional">
+            </div>
+
             <fieldset class="board-size-control">
                 <legend>Board size</legend>
 
@@ -144,7 +150,10 @@
     </button>
 
     <main class="board-section">
-        <h2 id="board-title">My 2027 Bingo Board</h2>
+        <div class="board-heading">
+            <h2 id="board-title">My 2027 Bingo Board</h2>
+            <p id="board-author" hidden></p>
+        </div>
         <div class="board-canvas">
             <div class="grid" id="grid"></div>
         </div>
