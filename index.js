@@ -12,9 +12,149 @@ $(function () {
     const $freeSquareInput = $("#free-square");
     const $boardManager = $("#board-manager");
     const $boardPicker = $("#board-picker");
+    const $toast = $("#toast-alert");
+    const appDialog = document.getElementById("app-dialog");
+    const appDialogForm = document.getElementById("app-dialog-form");
+    const appDialogTitle = document.getElementById("app-dialog-title");
+    const appDialogMessage = document.getElementById("app-dialog-message");
+    const appDialogMark = appDialog.querySelector(".app-dialog-mark");
+    const appDialogInputWrap = document.getElementById("app-dialog-input-wrap");
+    const appDialogInputLabel = document.getElementById("app-dialog-input-label");
+    const appDialogInput = document.getElementById("app-dialog-input");
+    const appDialogCancel = document.getElementById("app-dialog-cancel");
+    const appDialogConfirm = document.getElementById("app-dialog-confirm");
+    const toastQueue = [];
+    const warnedToastKeys = new Set();
+    let toastTimeout = 0;
+    let isToastActive = false;
     const confettiCanvas = document.getElementById("confetti-canvas");
     const bingoAnnouncement = document.getElementById("bingo-announcement");
     const $shareImageButton = $("#share-board");
+
+    function showNextToast() {
+        if (isToastActive || !toastQueue.length) return;
+
+        isToastActive = true;
+        const { message, kind } = toastQueue.shift();
+        $toast
+            .attr({
+                "data-kind": kind,
+                role: kind === "error" ? "alert" : "status",
+                "aria-live": kind === "error" ? "assertive" : "polite"
+            })
+            .text(message)
+            .prop("hidden", false);
+
+        window.requestAnimationFrame(() => {
+            $toast.addClass("is-visible");
+        });
+
+        toastTimeout = window.setTimeout(() => {
+            $toast.removeClass("is-visible");
+            window.setTimeout(() => {
+                $toast.prop("hidden", true);
+                isToastActive = false;
+                showNextToast();
+            }, 200);
+        }, 5000);
+    }
+
+    function showToast(message, kind = "success") {
+        const alreadyQueued = toastQueue.some((toast) => toast.message === message) ||
+            (isToastActive && $toast.text() === message);
+        if (alreadyQueued) return;
+
+        toastQueue.push({ message, kind });
+        showNextToast();
+    }
+
+    function warnAndToast(logMessage, error, toastMessage, key = logMessage) {
+        console.warn(logMessage, error);
+        if (warnedToastKeys.has(key)) return;
+
+        warnedToastKeys.add(key);
+        showToast(toastMessage, "error");
+    }
+
+    function showAppDialog({
+        title,
+        message,
+        confirmLabel = "Yes",
+        cancelLabel = "No",
+        inputLabel = "",
+        inputValue = "",
+        kind = "question"
+    }) {
+        const hasInput = Boolean(inputLabel);
+        appDialogTitle.textContent = title;
+        appDialogMessage.textContent = message;
+        appDialogConfirm.textContent = confirmLabel;
+        appDialogCancel.textContent = cancelLabel;
+        appDialogInputWrap.hidden = !hasInput;
+        appDialogInputLabel.textContent = inputLabel;
+        appDialogInput.value = inputValue;
+        appDialogInput.required = hasInput;
+        appDialogInput.setCustomValidity("");
+        appDialog.dataset.kind = kind;
+        appDialogMark.textContent = kind === "danger" ? "!" : hasInput ? "+" : "?";
+
+        return new Promise((resolve) => {
+            appDialog.addEventListener("close", () => {
+                resolve({
+                    confirmed: appDialog.returnValue === "confirm",
+                    value: appDialogInput.value
+                });
+            }, { once: true });
+
+            appDialog.showModal();
+            if (hasInput) {
+                appDialogInput.focus();
+                appDialogInput.select();
+            } else {
+                appDialogConfirm.focus();
+            }
+        });
+    }
+
+    appDialogInput.addEventListener("input", () => {
+        appDialogInput.setCustomValidity("");
+    });
+
+    appDialogForm.addEventListener("submit", (event) => {
+        if (event.submitter?.value !== "confirm" || appDialogInputWrap.hidden) return;
+        if (appDialogInput.value.trim()) return;
+
+        event.preventDefault();
+        appDialogInput.setCustomValidity("Enter a board name to continue.");
+        appDialogInput.reportValidity();
+    });
+
+    async function copyTextToClipboard(text) {
+        if (navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return;
+            } catch (error) {
+                // Try the local fallback when clipboard permissions are unavailable.
+            }
+        }
+
+        const temporaryInput = document.createElement("textarea");
+        temporaryInput.value = text;
+        temporaryInput.setAttribute("readonly", "");
+        temporaryInput.style.position = "fixed";
+        temporaryInput.style.opacity = "0";
+        document.body.append(temporaryInput);
+        let copied = false;
+        try {
+            temporaryInput.select();
+            copied = document.execCommand("copy");
+        } finally {
+            temporaryInput.remove();
+        }
+        if (!copied) throw new Error("Clipboard access is unavailable.");
+    }
+
     let canShareImage = false;
     try {
         const testImage = new File([], "share-test.png", { type: "image/png" });
@@ -34,7 +174,10 @@ $(function () {
             mode = savedMode;
         }
     } catch (error) {
-        console.warn("Could not read the saved board mode:", error);
+        warnAndToast(
+            "Could not read the saved board mode:", error,
+            "Your saved board mode couldn't be loaded.", "read-board-mode"
+        );
     }
     let completedBingoLines = new Set();
     let confettiAnimationFrame = 0;
@@ -55,7 +198,10 @@ $(function () {
             sidebarOpen = savedSidebarState === "true";
         }
     } catch (error) {
-        console.warn("Could not read the saved sidebar state:", error);
+        warnAndToast(
+            "Could not read the saved sidebar state:", error,
+            "Your saved sidebar preference couldn't be loaded.", "read-sidebar-state"
+        );
     }
 
     function setSidebarOpen(isOpen, persist = true) {
@@ -71,7 +217,10 @@ $(function () {
             try {
                 window.localStorage.setItem(sidebarStorageKey, String(sidebarOpen));
             } catch (error) {
-                console.warn("Could not save the sidebar state:", error);
+                warnAndToast(
+                    "Could not save the sidebar state:", error,
+                    "Your sidebar preference couldn't be saved.", "save-sidebar-state"
+                );
             }
         }
 
@@ -149,7 +298,11 @@ $(function () {
                     : createBoardId()
             };
         } catch (error) {
-            console.warn("Could not read the Bingo board share link:", error);
+            warnAndToast(
+                "Could not read the Bingo board share link:", error,
+                "Error loading this Bingo board. Your link may be invalid or incomplete.",
+                "read-share-link"
+            );
             return null;
         }
     }
@@ -210,7 +363,11 @@ $(function () {
                 }
             }
         } catch (error) {
-            console.warn("Could not load saved Bingo boards:", error);
+            warnAndToast(
+                "Could not load saved Bingo boards:", error,
+                "Your saved boards couldn't be loaded. A new board was started.",
+                "load-board-library"
+            );
         }
 
         const initialBoard = createEmptyBoard();
@@ -260,7 +417,10 @@ $(function () {
         try {
             window.localStorage.setItem(storageKey, JSON.stringify(boardLibrary));
         } catch (error) {
-            console.warn("Could not save Bingo boards locally:", error);
+            warnAndToast(
+                "Could not save Bingo boards locally:", error,
+                "Board changes couldn't be saved on this device.", "save-board-library"
+            );
         }
     }
 
@@ -656,7 +816,10 @@ $(function () {
         try {
             window.localStorage.setItem(modeStorageKey, mode);
         } catch (error) {
-            console.warn("Could not save the board mode:", error);
+            warnAndToast(
+                "Could not save the board mode:", error,
+                "Your board mode preference couldn't be saved.", "save-board-mode"
+            );
         }
 
         $toggle.attr("data-mode", mode);
@@ -709,18 +872,15 @@ $(function () {
 
     $("#copy-board-link").on("click", async function () {
         const shareUrl = createBoardShareUrl();
-        const $status = $("#share-link-status");
 
         try {
-            if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(shareUrl);
-                $status.text("Board link copied. Anyone with it can try out your board!");
-            } else {
-                window.prompt("Copy this link to share your board:", shareUrl);
-            }
+            await copyTextToClipboard(shareUrl);
+            showToast("Link copied. Anyone with the link can try out your board!");
         } catch (error) {
-            console.warn("Could not copy the board link:", error);
-            window.prompt("Copy this link to share your board:", shareUrl);
+            warnAndToast(
+                "Could not copy the board link:", error,
+                "Couldn't copy the board link. Please try again.", "copy-board-link"
+            );
         }
     });
 
@@ -1003,10 +1163,14 @@ $(function () {
     });
 
     $("#export-board").on("click", function () {
-        const board = getBoardData();
-        const filename = `${board.title.replace(/[^\w-]+/g, "-") || "bingo-board"}.json`;
-
-        downloadFile(filename, JSON.stringify(board, null, 2), "application/json");
+        try {
+            const board = getBoardData();
+            const filename = `${board.title.replace(/[^\w-]+/g, "-") || "bingo-board"}.json`;
+            downloadFile(filename, JSON.stringify(board, null, 2), "application/json");
+        } catch (error) {
+            console.error("Could not export Bingo board:", error);
+            showToast("Couldn't export this board. Please try again.", "error");
+        }
     });
 
     const $importFile = $("#import-board-file");
@@ -1022,7 +1186,7 @@ $(function () {
         try {
             const importedBoard = normalizeBoardData(JSON.parse(await file.text()));
             if (!importedBoard) {
-                window.alert("That file isn't a valid Bingo board backup.");
+                showToast("That file isn't a valid Bingo board backup.", "error");
                 return;
             }
 
@@ -1032,7 +1196,7 @@ $(function () {
             setMode("editing");
         } catch (error) {
             console.error("Could not import Bingo board:", error);
-            window.alert("Couldn't read that JSON file. Please choose a valid Bingo backup.");
+            showToast("Couldn't import that file. Please choose a valid Bingo backup.", "error");
         } finally {
             this.value = "";
         }
@@ -1110,22 +1274,41 @@ $(function () {
         if (board) activateBoard(board);
     });
 
-    $("#new-board").on("click", function () {
-        const title = window.prompt("Name your new board:", "My 2027 Bingo Board");
-        if (title === null || !title.trim()) return;
+    $("#new-board").on("click", async function () {
+        const result = await showAppDialog({
+            title: "Create a new board",
+            message: "Give your new Bingo board a name.",
+            inputLabel: "Board name",
+            inputValue: "My 2027 Bingo Board",
+            confirmLabel: "Create",
+            cancelLabel: "Cancel"
+        });
+        if (!result.confirmed) return;
 
-        const board = createEmptyBoard(title.trim());
-        boardLibrary.boards.push(board);
-        activateBoard(board);
-        setMode("editing");
+        try {
+            const board = createEmptyBoard(result.value.trim());
+            boardLibrary.boards.push(board);
+            activateBoard(board);
+            setMode("editing");
+        } catch (error) {
+            console.error("Could not create a Bingo board:", error);
+            showToast("Couldn't create a new board. Please try again.", "error");
+        }
     });
 
-    $("#delete-board").on("click", function () {
+    $("#delete-board").on("click", async function () {
         if (boardLibrary.boards.length < 2) return;
         const board = boardLibrary.boards.find((item) => item.id === activeBoardId);
         if (!board) return;
 
-        if (!window.confirm(`Delete “${board.title}”? This cannot be undone.`)) return;
+        const result = await showAppDialog({
+            title: "Delete this board?",
+            message: `Are you sure you want to delete “${board.title}”? This cannot be undone.`,
+            confirmLabel: "Yes, delete",
+            cancelLabel: "No",
+            kind: "danger"
+        });
+        if (!result.confirmed) return;
 
         boardLibrary.boards = boardLibrary.boards.filter((item) => item.id !== activeBoardId);
         activateBoard(boardLibrary.boards[0]);
@@ -1180,10 +1363,15 @@ $(function () {
             saveBoardData();
     });
 
-    $("#clear-board").on("click", function () {
-        if (!window.confirm("Clear all text and completed squares from this board?")) {
-            return;
-        }
+    $("#clear-board").on("click", async function () {
+        const result = await showAppDialog({
+            title: "Clear this board?",
+            message: "Are you sure you want to clear all text and completed squares from this board?",
+            confirmLabel: "Yes, clear",
+            cancelLabel: "No",
+            kind: "danger"
+        });
+        if (!result.confirmed) return;
 
         $grid.children(".bingo-cell")
             .each(function () {

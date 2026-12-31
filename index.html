@@ -37,7 +37,7 @@
 
         <div class="title">
             <h1>Bingo Builder</h1>
-            <h3>Create your own bingo boards.<br>Always free. No ads. No signups.</h3>
+            <h3>Create your own bingo boards.<br>No ads. No sign-up. Always free.</h3>
         </div>
 
         <div class="mode-toggle" id="mode-toggle" data-mode="editing"
@@ -97,7 +97,7 @@
 
             <div class="board-actions" role="group" aria-label="Board actions">
                 <button type="button" id="shuffle-board">Shuffle</button>
-                <button type="button" id="clear-board">Clear</button>
+                <button type="button" class="danger-button" id="clear-board">Clear</button>
             </div>
 
             <fieldset class="free-square-control">
@@ -123,7 +123,6 @@
                     Share Image
                 </button>
                 <button type="button" id="export-board">Export JSON</button>
-                <p id="share-link-status" class="share-link-status" aria-live="polite"></p>
             </section>
         </section>
     </aside>
@@ -144,6 +143,28 @@
     </main>
     <canvas id="confetti-canvas" aria-hidden="true"></canvas>
     <p id="bingo-announcement" class="visually-hidden" aria-live="assertive"></p>
+
+    <div id="toast-alert" class="toast-alert" role="status" aria-live="polite"
+         aria-atomic="true" hidden></div>
+
+    <dialog id="app-dialog" class="app-dialog" aria-labelledby="app-dialog-title"
+            aria-describedby="app-dialog-message">
+        <form id="app-dialog-form" method="dialog">
+            <div class="app-dialog-content">
+                <span class="app-dialog-mark" aria-hidden="true">?</span>
+                <h2 id="app-dialog-title"></h2>
+                <p id="app-dialog-message"></p>
+                <div id="app-dialog-input-wrap" class="app-dialog-input-wrap" hidden>
+                    <label id="app-dialog-input-label" for="app-dialog-input"></label>
+                    <input id="app-dialog-input" type="text" maxlength="60">
+                </div>
+                <div class="app-dialog-actions">
+                    <button type="submit" id="app-dialog-cancel" value="cancel">No</button>
+                    <button type="submit" id="app-dialog-confirm" value="confirm">Yes</button>
+                </div>
+            </div>
+        </form>
+    </dialog>
 </body>
 </html>
 
