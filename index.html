@@ -19,7 +19,7 @@
 	<script src="index.js" defer></script>
 </head>
 <body>
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
         <button type="button" id="my-boards-button" aria-expanded="false"
                 aria-controls="board-manager">
             My Boards
@@ -134,6 +134,11 @@
             </section>
         </section>
     </aside>
+
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle"
+            aria-label="Hide sidebar" aria-controls="sidebar" aria-expanded="true">
+        <span aria-hidden="true">‹</span>
+    </button>
 
     <main class="board-section">
         <h2 id="board-title">My 2027 Bingo Board</h2>

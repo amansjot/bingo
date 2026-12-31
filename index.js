@@ -17,6 +17,42 @@ $(function () {
     let freeSquare = $freeSquareInput.prop("checked");
     const storageKey = "bingo-board-library-v1";
     const legacyStorageKey = "bingo-board-v1";
+    const sidebarStorageKey = "bingo-sidebar-open-v1";
+    const hasSharedBoardHash = /^#bingo=/.test(window.location.hash);
+    const $sidebar = $("#sidebar");
+    const $sidebarToggle = $("#sidebar-toggle");
+
+    let sidebarOpen = !hasSharedBoardHash;
+    try {
+        const savedSidebarState = window.localStorage.getItem(sidebarStorageKey);
+        if (!hasSharedBoardHash && savedSidebarState !== null) {
+            sidebarOpen = savedSidebarState === "true";
+        }
+    } catch (error) {
+        console.warn("Could not read the saved sidebar state:", error);
+    }
+
+    function setSidebarOpen(isOpen, persist = true) {
+        sidebarOpen = isOpen;
+        document.body.classList.toggle("sidebar-collapsed", !sidebarOpen);
+        $sidebar.prop("inert", !sidebarOpen);
+        $sidebarToggle
+            .attr("aria-expanded", String(sidebarOpen))
+            .attr("aria-label", sidebarOpen ? "Hide sidebar" : "Show sidebar")
+            .find("span").text(sidebarOpen ? "‹" : "›");
+
+        if (persist) {
+            try {
+                window.localStorage.setItem(sidebarStorageKey, String(sidebarOpen));
+            } catch (error) {
+                console.warn("Could not save the sidebar state:", error);
+            }
+        }
+
+        if (!isOpen) setMode("playing");
+    }
+
+    setSidebarOpen(sidebarOpen, !hasSharedBoardHash);
 
     function normalizeBoardData(board) {
         const validDimension = (value) =>
@@ -365,6 +401,7 @@ $(function () {
     }
 
     function setMode(nextMode) {
+        if (!sidebarOpen && nextMode === "editing") nextMode = "playing";
         mode = nextMode;
 
         $toggle.attr("data-mode", mode);
@@ -805,6 +842,10 @@ $(function () {
         const isExpanded = $(this).attr("aria-expanded") === "true";
         $(this).attr("aria-expanded", String(!isExpanded));
         $boardManager.prop("hidden", isExpanded);
+    });
+
+    $sidebarToggle.on("click", function () {
+        setSidebarOpen(!sidebarOpen);
     });
 
     $boardPicker.on("change", function () {

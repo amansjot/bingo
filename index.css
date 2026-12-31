@@ -6,6 +6,7 @@
 }
 
 body {
+    --sidebar-width: clamp(16rem, 27vw, 24rem);
     display: flex;
     width: 100%;
     height: 100dvh;
@@ -15,7 +16,7 @@ body {
 }
 
 .sidebar {
-    flex: 0 0 clamp(16rem, 27vw, 24rem);
+    flex: 0 0 var(--sidebar-width);
     display: flex;
     align-items: flex-start;
     justify-content: flex-start;
@@ -26,6 +27,71 @@ body {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
+    transition: flex-basis 480ms cubic-bezier(0.2, 0.75, 0.25, 1),
+                width 480ms cubic-bezier(0.2, 0.75, 0.25, 1),
+                padding 480ms cubic-bezier(0.2, 0.75, 0.25, 1),
+                max-height 480ms cubic-bezier(0.2, 0.75, 0.25, 1),
+                opacity 140ms ease 180ms;
+}
+
+body.sidebar-collapsed .sidebar {
+    flex-basis: 0;
+    width: 0;
+    min-width: 0;
+    padding-right: 0;
+    padding-left: 0;
+    border-right-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: flex-basis 480ms cubic-bezier(0.2, 0.75, 0.25, 1) 140ms,
+                width 480ms cubic-bezier(0.2, 0.75, 0.25, 1) 140ms,
+                padding 480ms cubic-bezier(0.2, 0.75, 0.25, 1) 140ms,
+                max-height 480ms cubic-bezier(0.2, 0.75, 0.25, 1) 140ms,
+                opacity 140ms ease;
+}
+
+.sidebar-toggle {
+    position: fixed;
+    z-index: 10;
+    top: 50%;
+    left: var(--sidebar-width);
+    display: grid;
+    width: 1.25rem;
+    height: 4rem;
+    padding: 0;
+    place-items: center;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(169, 169, 255, 0.45);
+    border-radius: 999px;
+    background: #4545a8;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+    color: #fff;
+    font: inherit;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: left 480ms cubic-bezier(0.2, 0.75, 0.25, 1),
+                background-color 240ms ease,
+                border-color 240ms ease;
+}
+
+body.sidebar-collapsed .sidebar-toggle {
+    left: 0;
+    transform: translate(0, -50%);
+}
+
+.sidebar-toggle[hidden] {
+    display: none;
+}
+
+.sidebar-toggle:hover {
+    border-color: #d0d0ff;
+    background: #5555b8;
+}
+
+.sidebar-toggle:focus-visible {
+    outline: 2px solid #d0d0ff;
+    outline-offset: 3px;
 }
 
 #my-boards-button,
@@ -709,6 +775,33 @@ h3 {
         max-height: 45dvh;
     }
 
+    body.sidebar-collapsed .sidebar {
+        flex-basis: 0;
+        max-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+        border-bottom-width: 0;
+    }
+
+    .sidebar-toggle {
+        top: 22.5dvh;
+        left: 50%;
+        width: 4rem;
+        height: 1.25rem;
+        transform: translate(-50%, -50%);
+        font-size: 1.2rem;
+    }
+
+    .sidebar-toggle span {
+        transform: rotate(90deg);
+    }
+
+    body.sidebar-collapsed .sidebar-toggle {
+        top: 0;
+        left: 50%;
+        transform: translate(-50%, 0);
+    }
+
     h1 {
         padding-top: 0;
         font-size: clamp(2rem, 8vw, 3rem);
@@ -762,6 +855,11 @@ h3 {
     }
 
     .board-actions button {
+        transition: none;
+    }
+
+    .sidebar,
+    .sidebar-toggle {
         transition: none;
     }
 }
