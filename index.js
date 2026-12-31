@@ -12,7 +12,9 @@ $(function () {
     const $freeSquareInput = $("#free-square");
     const $boardManager = $("#board-manager");
     const $boardPicker = $("#board-picker");
-    const $saveSharedBoardButton = $("#save-shared-board");
+    const $sharedBoardActions = $("#shared-board-actions");
+    const $editSharedBoardButton = $("#edit-shared-board");
+    const $createOwnBoardButton = $("#create-own-board");
     const $toast = $("#toast-alert");
     const appDialog = document.getElementById("app-dialog");
     const appDialogForm = document.getElementById("app-dialog-form");
@@ -381,6 +383,7 @@ $(function () {
     let boardLibrary = loadBoardLibrary();
     let activeBoardId = boardLibrary.activeBoardId;
     let transientSharedBoard = null;
+    let sharedSidebarUnlocked = false;
     const linkedBoard = getBoardFromShareUrl();
 
     if (linkedBoard) {
@@ -445,10 +448,11 @@ $(function () {
             }).appendTo($boardPicker);
         }
         $boardPicker.val(activeBoardId);
-        $saveSharedBoardButton.prop(
-            "hidden",
-            transientSharedBoard?.id !== activeBoardId
-        );
+        const isViewingLockedSharedBoard =
+            transientSharedBoard?.id === activeBoardId && !sharedSidebarUnlocked;
+
+        $sharedBoardActions.prop("hidden", !isViewingLockedSharedBoard);
+        $sidebarToggle.prop("hidden", isViewingLockedSharedBoard);
         $("#delete-board").prop(
             "disabled",
             boardLibrary.boards.length < 2 ||
@@ -1343,19 +1347,7 @@ $(function () {
         if (board) activateBoard(board);
     });
 
-    $saveSharedBoardButton.on("click", function () {
-        if (!transientSharedBoard || transientSharedBoard.id !== activeBoardId) return;
-
-        const savedCopy = { ...getBoardData(), id: createBoardId() };
-        boardLibrary.boards.push(savedCopy);
-        transientSharedBoard = null;
-
-        if (activateBoard(savedCopy)) {
-            showToast("Board saved to My Boards!");
-        }
-    });
-
-    $("#new-board").on("click", async function () {
+    async function createNewBoard() {
         const result = await showAppDialog({
             title: "Create a new board",
             message: "Give your new Bingo board a name.",
@@ -1369,13 +1361,28 @@ $(function () {
         try {
             const board = createEmptyBoard(result.value.trim());
             boardLibrary.boards.push(board);
+            sharedSidebarUnlocked = true;
+            setSidebarOpen(true);
             activateBoard(board);
             setMode("editing");
         } catch (error) {
             console.error("Could not create a Bingo board:", error);
             showToast("Couldn't create a new board. Please try again.", "error");
         }
+    }
+
+    $editSharedBoardButton.on("click", function () {
+        if (!transientSharedBoard || transientSharedBoard.id !== activeBoardId) return;
+
+        sharedSidebarUnlocked = true;
+        setSidebarOpen(true);
+        setMode("editing");
+        refreshBoardPicker();
     });
+
+    $createOwnBoardButton.on("click", createNewBoard);
+
+    $("#new-board").on("click", createNewBoard);
 
     $("#delete-board").on("click", async function () {
         if (boardLibrary.boards.length < 2) return;

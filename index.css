@@ -239,15 +239,23 @@ h3 {
     display: none;
 }
 
-#save-shared-board[hidden] {
+.shared-board-actions[hidden] {
     display: none;
 }
 
-#save-shared-board {
+.shared-board-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+}
+
+#edit-shared-board,
+#create-own-board {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    margin-top: 0.75rem;
     padding: 0.6rem 1rem;
     border: 1px solid #a9a9ff;
     border-radius: 999px;
@@ -261,16 +269,24 @@ h3 {
                 transform 120ms ease;
 }
 
-#save-shared-board:hover {
+#create-own-board {
+    border-color: rgba(169, 169, 255, 0.45);
+    background: #0b0b42;
+}
+
+#edit-shared-board:hover,
+#create-own-board:hover {
     border-color: #d0d0ff;
     background: #5555b8;
 }
 
-#save-shared-board:active {
+#edit-shared-board:active,
+#create-own-board:active {
     transform: scale(0.98);
 }
 
-#save-shared-board:focus-visible {
+#edit-shared-board:focus-visible,
+#create-own-board:focus-visible {
     outline: 2px solid #d0d0ff;
     outline-offset: 3px;
 }
@@ -905,7 +921,8 @@ h3 {
         transition: none;
     }
 
-    #save-shared-board {
+    #edit-shared-board,
+    #create-own-board {
         transition: none;
     }
 
