@@ -20,6 +20,21 @@
 </head>
 <body>
     <aside class="sidebar">
+        <button type="button" id="my-boards-button" aria-expanded="false"
+                aria-controls="board-manager">
+            My Boards
+        </button>
+
+        <section class="board-manager" id="board-manager" aria-label="Manage saved boards" hidden>
+            <label for="board-picker">Saved boards</label>
+            <select id="board-picker"></select>
+            <div class="board-manager-actions">
+                <button type="button" id="new-board">New</button>
+                <button type="button" id="rename-board">Rename</button>
+                <button type="button" id="delete-board">Delete</button>
+            </div>
+        </section>
+
         <div class="title">
             <h1>2027 Bingo</h1>
             <h3>Set your goals for the new year!</h3>

@@ -28,6 +28,95 @@ body {
     overscroll-behavior-y: contain;
 }
 
+#my-boards-button,
+.board-manager button,
+.board-manager select {
+    width: 100%;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid rgba(169, 169, 255, 0.3);
+    border-radius: 0.6rem;
+    background: #0b0b42;
+    color: #fff;
+    font: inherit;
+}
+
+#my-boards-button,
+.board-manager button {
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease,
+                transform 120ms ease;
+}
+
+#my-boards-button {
+    margin-top: 1rem;
+    font-weight: 700;
+}
+
+#my-boards-button:hover,
+.board-manager button:not(:disabled):hover {
+    border-color: rgba(169, 169, 255, 0.75);
+    background: #191956;
+}
+
+#my-boards-button:active,
+.board-manager button:not(:disabled):active {
+    transform: scale(0.98);
+}
+
+#my-boards-button:focus-visible,
+.board-manager button:focus-visible,
+.board-manager select:focus-visible {
+    outline: 2px solid #a9a9ff;
+    outline-offset: 2px;
+}
+
+.board-manager[hidden] {
+    display: none !important;
+}
+
+.board-manager {
+    display: grid;
+    gap: 0.55rem;
+    width: 100%;
+    margin-top: 0.75rem;
+    padding: 0.9rem;
+    border: 1px solid rgba(169, 169, 255, 0.25);
+    border-radius: 0.75rem;
+    background: rgba(11, 11, 66, 0.55);
+}
+
+.board-manager label {
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: left;
+}
+
+.board-manager select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23a9a9ff' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    text-align: left;
+}
+
+.board-manager-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+}
+
+.board-manager-actions button {
+    padding: 0.55rem 0.3rem;
+}
+
+.board-manager button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
 .title {
     width: 100%;
 }
@@ -628,6 +717,11 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    #my-boards-button,
+    .board-manager button {
+        transition: none;
+    }
+
     .mode-toggle::before,
     .mode-toggle button {
         transition: none;

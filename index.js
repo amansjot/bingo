@@ -8,12 +8,15 @@ $(function () {
     const $heightInput = $('input[name="board-height"]');
     const $boardSection = $(".board-section");
     const $freeSquareInput = $("#free-square");
+    const $boardManager = $("#board-manager");
+    const $boardPicker = $("#board-picker");
 
     let mode = "editing";
     let columns = Number($widthInput.filter(":checked").val()) || 5;
     let rows = Number($heightInput.filter(":checked").val()) || 5;
     let freeSquare = $freeSquareInput.prop("checked");
-    const storageKey = "bingo-board-v1";
+    const storageKey = "bingo-board-library-v1";
+    const legacyStorageKey = "bingo-board-v1";
 
     function normalizeBoardData(board) {
         const validDimension = (value) =>
@@ -43,19 +46,78 @@ $(function () {
         };
     }
 
-    function loadSavedBoard() {
-        try {
-            const serializedBoard = window.localStorage.getItem(storageKey);
-            if (!serializedBoard) return null;
-
-            return normalizeBoardData(JSON.parse(serializedBoard));
-        } catch (error) {
-            console.warn("Could not load the saved Bingo board:", error);
-            return null;
-        }
+    function createBoardId() {
+        return typeof window.crypto?.randomUUID === "function"
+            ? window.crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     }
 
-    const savedBoard = loadSavedBoard();
+    function createEmptyBoard(title = "My 2027 Bingo Board") {
+        return {
+            id: createBoardId(),
+            version: 1,
+            title,
+            width: 5,
+            height: 5,
+            freeSquare: true,
+            cells: Array.from({ length: 25 }, () => ({ text: "", complete: false }))
+        };
+    }
+
+    function loadBoardLibrary() {
+        try {
+            const serializedBoard = window.localStorage.getItem(storageKey);
+            if (serializedBoard) {
+                const library = JSON.parse(serializedBoard);
+                if (library?.version === 1 && Array.isArray(library.boards)) {
+                    const boards = library.boards
+                        .map((board) => {
+                            const normalized = normalizeBoardData(board);
+                            return normalized && typeof board.id === "string"
+                                ? { ...normalized, id: board.id }
+                                : null;
+                        })
+                        .filter(Boolean);
+                    const activeBoardId = boards.some((board) => board.id === library.activeBoardId)
+                        ? library.activeBoardId
+                        : boards[0]?.id;
+
+                    if (boards.length) {
+                        return { version: 1, activeBoardId, boards };
+                    }
+                }
+            }
+
+            // Migrate the previous single-board localStorage format.
+            const legacySerializedBoard = window.localStorage.getItem(legacyStorageKey);
+            if (legacySerializedBoard) {
+                const legacyBoard = normalizeBoardData(JSON.parse(legacySerializedBoard));
+                if (legacyBoard) {
+                    const migratedBoard = { ...legacyBoard, id: createBoardId() };
+                    return {
+                        version: 1,
+                        activeBoardId: migratedBoard.id,
+                        boards: [migratedBoard]
+                    };
+                }
+            }
+        } catch (error) {
+            console.warn("Could not load saved Bingo boards:", error);
+        }
+
+        const initialBoard = createEmptyBoard();
+        return { version: 1, activeBoardId: initialBoard.id, boards: [initialBoard] };
+    }
+
+    let boardLibrary = loadBoardLibrary();
+    let activeBoardId = boardLibrary.activeBoardId;
+    let savedBoard = boardLibrary.boards.find((board) => board.id === activeBoardId);
+    if (!savedBoard) {
+        savedBoard = createEmptyBoard();
+        boardLibrary = { version: 1, activeBoardId: savedBoard.id, boards: [savedBoard] };
+        activeBoardId = savedBoard.id;
+    }
+
     if (savedBoard) {
         columns = savedBoard.width;
         rows = savedBoard.height;
@@ -67,6 +129,47 @@ $(function () {
         $freeSquareInput.prop("checked", freeSquare);
         document.title = savedBoard.title.trim() || "Bingo!";
     }
+
+    function persistBoardLibrary() {
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify(boardLibrary));
+        } catch (error) {
+            console.warn("Could not save Bingo boards locally:", error);
+        }
+    }
+
+    function refreshBoardPicker() {
+        $boardPicker.empty();
+        boardLibrary.boards.forEach((board) => {
+            $("<option>", { value: board.id, text: board.title }).appendTo($boardPicker);
+        });
+        $boardPicker.val(activeBoardId);
+        $("#delete-board").prop("disabled", boardLibrary.boards.length < 2);
+    }
+
+    function activateBoard(board) {
+        activeBoardId = board.id;
+        boardLibrary.activeBoardId = board.id;
+        savedBoard = board;
+        columns = board.width;
+        rows = board.height;
+        freeSquare = board.freeSquare;
+
+        $widthInput.filter(`[value="${columns}"]`).prop("checked", true);
+        $heightInput.filter(`[value="${rows}"]`).prop("checked", true);
+        $freeSquareInput.prop("checked", freeSquare);
+        $titleInput.val(board.title);
+        $boardTitle.text(board.title);
+        document.title = board.title.trim() || "Bingo!";
+
+        $grid.empty();
+        buildGrid(board);
+        refreshBoardPicker();
+        persistBoardLibrary();
+    }
+
+    refreshBoardPicker();
+    persistBoardLibrary();
 
     function resizeGrid() {
         const canvas = $boardCanvas[0];
@@ -247,11 +350,18 @@ $(function () {
     }
 
     function saveBoardData() {
-        try {
-            window.localStorage.setItem(storageKey, JSON.stringify(getBoardData()));
-        } catch (error) {
-            console.warn("Could not save the Bingo board locally:", error);
+        const board = { ...getBoardData(), id: activeBoardId };
+        const boardIndex = boardLibrary.boards.findIndex((item) => item.id === activeBoardId);
+
+        if (boardIndex === -1) {
+            boardLibrary.boards.push(board);
+        } else {
+            boardLibrary.boards[boardIndex] = board;
         }
+
+        savedBoard = board;
+        refreshBoardPicker();
+        persistBoardLibrary();
     }
 
     function downloadFile(filename, content, type) {
@@ -607,6 +717,52 @@ $(function () {
 
     $toggle.on("click", "button", function () {
         setMode($(this).data("mode-choice"));
+    });
+
+    $("#my-boards-button").on("click", function () {
+        const isExpanded = $(this).attr("aria-expanded") === "true";
+        $(this).attr("aria-expanded", String(!isExpanded));
+        $boardManager.prop("hidden", isExpanded);
+    });
+
+    $boardPicker.on("change", function () {
+        const board = boardLibrary.boards.find((item) => item.id === this.value);
+        if (board) activateBoard(board);
+    });
+
+    $("#new-board").on("click", function () {
+        const title = window.prompt("Name your new board:", "My 2027 Bingo Board");
+        if (title === null || !title.trim()) return;
+
+        const board = createEmptyBoard(title.trim());
+        boardLibrary.boards.push(board);
+        activateBoard(board);
+        setMode("editing");
+    });
+
+    $("#rename-board").on("click", function () {
+        const board = boardLibrary.boards.find((item) => item.id === activeBoardId);
+        if (!board) return;
+
+        const title = window.prompt("Rename this board:", board.title);
+        if (title === null || !title.trim()) return;
+
+        board.title = title.trim();
+        $titleInput.val(board.title);
+        $boardTitle.text(board.title);
+        document.title = board.title || "Bingo!";
+        saveBoardData();
+    });
+
+    $("#delete-board").on("click", function () {
+        if (boardLibrary.boards.length < 2) return;
+        const board = boardLibrary.boards.find((item) => item.id === activeBoardId);
+        if (!board) return;
+
+        if (!window.confirm(`Delete “${board.title}”? This cannot be undone.`)) return;
+
+        boardLibrary.boards = boardLibrary.boards.filter((item) => item.id !== activeBoardId);
+        activateBoard(boardLibrary.boards[0]);
     });
 
     function updateFreeSquare() {
