@@ -12,6 +12,7 @@ $(function () {
     const $freeSquareInput = $("#free-square");
     const $boardManager = $("#board-manager");
     const $boardPicker = $("#board-picker");
+    const $saveSharedBoardButton = $("#save-shared-board");
     const $toast = $("#toast-alert");
     const appDialog = document.getElementById("app-dialog");
     const appDialogForm = document.getElementById("app-dialog-form");
@@ -385,7 +386,10 @@ $(function () {
             activeBoardId = matchingLocalBoard.id;
             boardLibrary.activeBoardId = activeBoardId;
         } else {
-            transientSharedBoard = linkedBoard;
+            transientSharedBoard = {
+                ...linkedBoard,
+                cells: linkedBoard.cells.map((cell) => ({ ...cell, complete: false }))
+            };
             activeBoardId = linkedBoard.id;
         }
     }
@@ -416,11 +420,13 @@ $(function () {
     function persistBoardLibrary() {
         try {
             window.localStorage.setItem(storageKey, JSON.stringify(boardLibrary));
+            return true;
         } catch (error) {
             warnAndToast(
                 "Could not save Bingo boards locally:", error,
                 "Board changes couldn't be saved on this device.", "save-board-library"
             );
+            return false;
         }
     }
 
@@ -436,6 +442,10 @@ $(function () {
             }).appendTo($boardPicker);
         }
         $boardPicker.val(activeBoardId);
+        $saveSharedBoardButton.prop(
+            "hidden",
+            transientSharedBoard?.id !== activeBoardId
+        );
         $("#delete-board").prop(
             "disabled",
             boardLibrary.boards.length < 2 ||
@@ -472,7 +482,7 @@ $(function () {
         $grid.empty();
         buildGrid(board);
         refreshBoardPicker();
-        if (!isTransientSharedBoard) persistBoardLibrary();
+        return isTransientSharedBoard ? true : persistBoardLibrary();
     }
 
     refreshBoardPicker();
@@ -1272,6 +1282,18 @@ $(function () {
             ? transientSharedBoard
             : boardLibrary.boards.find((item) => item.id === this.value);
         if (board) activateBoard(board);
+    });
+
+    $saveSharedBoardButton.on("click", function () {
+        if (!transientSharedBoard || transientSharedBoard.id !== activeBoardId) return;
+
+        const savedCopy = { ...getBoardData(), id: createBoardId() };
+        boardLibrary.boards.push(savedCopy);
+        transientSharedBoard = null;
+
+        if (activateBoard(savedCopy)) {
+            showToast("Board saved to My Boards!");
+        }
     });
 
     $("#new-board").on("click", async function () {
