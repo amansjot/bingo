@@ -500,6 +500,47 @@ $(function () {
         resizeGrid();
     });
 
+    $("#shuffle-board").on("click", function () {
+        const cells = $grid.children(".bingo-cell").toArray();
+        const shuffleableCells = cells.filter(
+            (cell) => !cell.classList.contains("is-free-square")
+        );
+
+        const entries = shuffleableCells.map((cell) => ({
+            text: (cell.querySelector(".cell-editor") || cell).textContent,
+            complete: cell.classList.contains("is-complete")
+        }));
+
+        // Fisher–Yates shuffle
+        for (let i = entries.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [entries[i], entries[j]] = [entries[j], entries[i]];
+        }
+
+        shuffleableCells.forEach((cell, index) => {
+            const editor = cell.querySelector(".cell-editor") || cell;
+            editor.textContent = entries[index].text;
+
+            $(cell)
+                .toggleClass("is-empty", editor.textContent.trim() === "")
+                .toggleClass("is-complete", entries[index].complete);
+        });
+    });
+
+    $("#clear-board").on("click", function () {
+        if (!window.confirm("Clear all text and completed squares from this board?")) {
+            return;
+        }
+
+        $grid.children(".bingo-cell")
+            .each(function () {
+                this.replaceChildren();
+            })
+            .removeClass("is-complete")
+            .addClass("is-empty")
+            .removeAttr("aria-pressed");
+    });
+
     buildGrid();
     setMode("editing");
 
