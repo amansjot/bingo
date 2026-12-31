@@ -163,7 +163,7 @@ h3 {
     position: relative;
     display: flex;
     width: 100%;
-    margin-top: 2rem;
+    margin-top: 1rem;
     padding: 4px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 0.75rem;
@@ -246,7 +246,7 @@ h3 {
     display: grid;
     gap: 0.55rem;
     width: 100%;
-    margin-top: 1.5rem;
+    margin-top: 0.5rem;
 }
 
 .board-title-control label {

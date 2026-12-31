@@ -13,6 +13,57 @@ $(function () {
     let columns = Number($widthInput.filter(":checked").val()) || 5;
     let rows = Number($heightInput.filter(":checked").val()) || 5;
     let freeSquare = $freeSquareInput.prop("checked");
+    const storageKey = "bingo-board-v1";
+
+    function loadSavedBoard() {
+        try {
+            const serializedBoard = window.localStorage.getItem(storageKey);
+            if (!serializedBoard) return null;
+
+            const board = JSON.parse(serializedBoard);
+            const validDimension = (value) =>
+                Number.isInteger(value) && value >= 3 && value <= 6;
+
+            if (
+                !board ||
+                board.version !== 1 ||
+                !validDimension(board.width) ||
+                !validDimension(board.height) ||
+                !Array.isArray(board.cells) ||
+                board.cells.length !== board.width * board.height
+            ) {
+                return null;
+            }
+
+            return {
+                version: 1,
+                title: typeof board.title === "string" ? board.title : "My 2027 Bingo Board",
+                width: board.width,
+                height: board.height,
+                freeSquare: typeof board.freeSquare === "boolean" ? board.freeSquare : true,
+                cells: board.cells.map((cell) => ({
+                    text: typeof cell?.text === "string" ? cell.text : "",
+                    complete: Boolean(cell?.complete)
+                }))
+            };
+        } catch (error) {
+            console.warn("Could not load the saved Bingo board:", error);
+            return null;
+        }
+    }
+
+    const savedBoard = loadSavedBoard();
+    if (savedBoard) {
+        columns = savedBoard.width;
+        rows = savedBoard.height;
+        freeSquare = savedBoard.freeSquare;
+        $widthInput.filter(`[value="${columns}"]`).prop("checked", true);
+        $heightInput.filter(`[value="${rows}"]`).prop("checked", true);
+        $titleInput.val(savedBoard.title);
+        $boardTitle.text(savedBoard.title);
+        $freeSquareInput.prop("checked", freeSquare);
+        document.title = savedBoard.title.trim() || "Bingo!";
+    }
 
     function resizeGrid() {
         const canvas = $boardCanvas[0];
@@ -78,6 +129,7 @@ $(function () {
             }
 
             $(this).toggleClass("is-empty", isEmpty);
+            saveBoardData();
         });
 
         $cell.on("click", function () {
@@ -87,6 +139,7 @@ $(function () {
             $(this)
                 .toggleClass("is-complete", isComplete)
                 .attr("aria-pressed", String(isComplete));
+            saveBoardData();
         });
 
         $cell.on("keydown", function (event) {
@@ -115,6 +168,14 @@ $(function () {
                 complete: $(this).hasClass("is-complete")
             });
         });
+
+        if (!$grid.children(".bingo-cell").length && savedBoard) {
+            savedBoard.cells.forEach((cell, index) => {
+                const row = Math.floor(index / savedBoard.width);
+                const column = index % savedBoard.width;
+                savedCells.set(`${row},${column}`, cell);
+            });
+        }
 
         $grid.empty();
         $grid[0].style.setProperty("--cols", columns);
@@ -162,6 +223,7 @@ $(function () {
             title: $titleInput.val().trim() || "My Bingo Board",
             width: columns,
             height: rows,
+            freeSquare,
             cells: $grid.children(".bingo-cell").map(function () {
                 const $cell = $(this);
                 const $editor = $cell.find(".cell-editor");
@@ -172,6 +234,14 @@ $(function () {
                 };
             }).get()
         };
+    }
+
+    function saveBoardData() {
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify(getBoardData()));
+        } catch (error) {
+            console.warn("Could not save the Bingo board locally:", error);
+        }
     }
 
     function downloadFile(filename, content, type) {
@@ -442,6 +512,7 @@ $(function () {
 
         $boardTitle.text(this.value);
         document.title = title || "Bingo!";
+        saveBoardData();
     });
 
     // Set the tab title on initial page load too.
@@ -477,6 +548,7 @@ $(function () {
         
         updateFreeSquare();
         resizeGrid();
+        saveBoardData();
     });
 
     $toggle.on("click", "button", function () {
@@ -498,6 +570,7 @@ $(function () {
         freeSquare = this.checked;
         updateFreeSquare();
         resizeGrid();
+        saveBoardData();
     });
 
     $("#shuffle-board").on("click", function () {
@@ -525,6 +598,7 @@ $(function () {
                 .toggleClass("is-empty", editor.textContent.trim() === "")
                 .toggleClass("is-complete", entries[index].complete);
         });
+            saveBoardData();
     });
 
     $("#clear-board").on("click", function () {
@@ -539,6 +613,7 @@ $(function () {
             .removeClass("is-complete")
             .addClass("is-empty")
             .removeAttr("aria-pressed");
+        saveBoardData();
     });
 
     buildGrid();
