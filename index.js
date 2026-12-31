@@ -300,15 +300,19 @@ $(function () {
     }
 
     function updateCellMode($cell) {
+        const $editor = $cell.find(".cell-editor");
+
         if (mode === "editing") {
-            $cell.attr({
+            $editor.attr({
                 contenteditable: "true",
                 role: "textbox",
                 "aria-multiline": "true"
-            }).removeAttr("tabindex aria-pressed");
+            });
+            $cell.removeAttr("contenteditable role tabindex aria-pressed aria-multiline");
         } else {
+            $editor.attr("contenteditable", "false")
+                .removeAttr("role aria-multiline");
             $cell.attr({
-                contenteditable: "false",
                 role: "button",
                 tabindex: "0",
                 "aria-pressed": String($cell.hasClass("is-complete"))
@@ -332,26 +336,74 @@ $(function () {
             class: classes.join(" "),
             "aria-label": `Bingo square, row ${row + 1}, column ${column + 1}`
         });
+        const $editor = $("<div>", {
+            class: "cell-editor",
+            "aria-label": `Bingo square, row ${row + 1}, column ${column + 1}`
+        });
 
         if (savedCell) {
-            $cell.text(savedCell.text);
+            $editor.text(savedCell.text);
             $cell.toggleClass("is-complete", savedCell.complete);
         }
 
-        $cell.toggleClass("is-empty", $cell.text().trim() === "");
+        const isEmpty = $editor.text().trim() === "";
+        if (isEmpty) $editor.html("<br>");
+        $cell.toggleClass("is-empty", isEmpty);
 
-        $cell.on("input", function () {
+        $editor.on("input", function () {
             const isEmpty = this.textContent.trim() === "";
 
             if (isEmpty) {
-                this.replaceChildren();
+                this.innerHTML = "<br>";
             }
 
-            $(this).toggleClass("is-empty", isEmpty);
+            $cell.toggleClass("is-empty", isEmpty);
             saveBoardData();
         });
 
-        $cell.on("click", function () {
+        $cell.on("click", function (event) {
+            if (mode === "editing") {
+                const editor = $editor[0];
+                if (document.activeElement === editor) return;
+                if (event.target.closest(".cell-editor")) return;
+
+                editor.focus();
+                const editorRect = editor.getBoundingClientRect();
+                const x = Math.max(editorRect.left, Math.min(event.clientX, editorRect.right));
+                const y = Math.max(editorRect.top, Math.min(event.clientY, editorRect.bottom));
+                let range = null;
+
+                const caretPosition = document.caretPositionFromPoint?.(x, y);
+                if (
+                    caretPosition &&
+                    (caretPosition.offsetNode === editor ||
+                        editor.contains(caretPosition.offsetNode))
+                ) {
+                    range = document.createRange();
+                    range.setStart(caretPosition.offsetNode, caretPosition.offset);
+                } else {
+                    const caretRange = document.caretRangeFromPoint?.(x, y);
+                    if (
+                        caretRange &&
+                        (caretRange.startContainer === editor ||
+                            editor.contains(caretRange.startContainer))
+                    ) {
+                        range = caretRange;
+                    }
+                }
+
+                if (!range) {
+                    range = document.createRange();
+                    range.selectNodeContents(editor);
+                    range.collapse(true);
+                }
+
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                return;
+            }
+
             if (mode !== "playing") return;
 
             const isComplete = !$(this).hasClass("is-complete");
@@ -371,6 +423,7 @@ $(function () {
             }
         });
 
+        $editor.appendTo($cell);
         updateCellMode($cell);
         return $cell;
     }
@@ -390,7 +443,7 @@ $(function () {
                 const oldColumn = index % columns;
 
                 savedCells.set(`${oldRow},${oldColumn}`, {
-                    text: this.textContent,
+                    text: this.querySelector(".cell-editor")?.textContent ?? this.textContent,
                     complete: $(this).hasClass("is-complete")
                 });
             });
@@ -850,7 +903,7 @@ $(function () {
             const column = index % previousColumns;
 
             savedCells.set(`${row},${column}`, {
-                text: this.textContent,
+                text: this.querySelector(".cell-editor")?.textContent ?? this.textContent,
                 complete: $(this).hasClass("is-complete")
             });
         });
@@ -969,7 +1022,8 @@ $(function () {
 
         $grid.children(".bingo-cell")
             .each(function () {
-                this.replaceChildren();
+                const editor = this.querySelector(".cell-editor");
+                if (editor) editor.innerHTML = "<br>";
             })
             .removeClass("is-complete")
             .addClass("is-empty")
